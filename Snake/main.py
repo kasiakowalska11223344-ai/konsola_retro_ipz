@@ -17,6 +17,7 @@ from ui import (
     draw_game_over,
     draw_initials_entry,
     draw_leaderboard_result,
+    draw_quit_confirmation,
     draw_save_prompt,
     show_score,
 )
@@ -67,8 +68,49 @@ def present_frame(screen):
     pygame.display.flip()
 
 
+def confirm_quit(screen, title_font, body_font, clock):
+    """Pause the current screen and ask for confirmation before exiting.
+
+    Return True only for a confirmed exit or an operating-system close event.
+    Returning False restores the underlying screen without changing its state.
+    """
+    background = screen.copy()
+    selection = "NO"
+
+    while True:
+        clock.tick(FPS)
+        screen.blit(background, (0, 0))
+        draw_quit_confirmation(screen, selection, title_font, body_font)
+        present_frame(screen)
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return True
+            if event.type != pygame.KEYDOWN:
+                continue
+
+            if event.key in QUIT_KEYS:
+                # Pressing the quit button again cancels, never confirms.
+                screen.blit(background, (0, 0))
+                present_frame(screen)
+                return False
+
+            if event.key == CONFIRM_KEY:
+                if selection == "YES":
+                    return True
+                screen.blit(background, (0, 0))
+                present_frame(screen)
+                return False
+
+            direction = KEY_DIRECTIONS.get(event.key)
+            if direction == "LEFT":
+                selection = "YES"
+            elif direction == "RIGHT":
+                selection = "NO"
+
+
 def wait_for_game_over(screen, score, message, title_font, body_font, clock):
-    """Show the result for two seconds, while still allowing an immediate quit."""
+    """Show the result for two seconds, excluding time in the quit dialog."""
     start_time = pygame.time.get_ticks()
 
     while pygame.time.get_ticks() - start_time < 2000:
@@ -80,7 +122,12 @@ def wait_for_game_over(screen, score, message, title_font, body_font, clock):
             if event.type == pygame.QUIT:
                 return False
             if event.type == pygame.KEYDOWN and event.key in QUIT_KEYS:
-                return False
+                pause_started = pygame.time.get_ticks()
+                if confirm_quit(screen, title_font, body_font, clock):
+                    return False
+                # The result screen timer also pauses while the dialog is open.
+                start_time += pygame.time.get_ticks() - pause_started
+                break
 
     return True
 
@@ -103,7 +150,10 @@ def ask_to_save_score(screen, entries, score, qualifies, title_font, body_font, 
                 continue
 
             if event.key in QUIT_KEYS:
-                return "QUIT"
+                if confirm_quit(screen, title_font, body_font, clock):
+                    return "QUIT"
+                # Ignore remaining events from the batch that opened the dialog.
+                break
 
             if event.key == CONFIRM_KEY:
                 return selection
@@ -138,7 +188,9 @@ def enter_initials(screen, entries, score, title_font, body_font, clock):
                 continue
 
             if event.key in QUIT_KEYS:
-                return None
+                if confirm_quit(screen, title_font, body_font, clock):
+                    return None
+                break
 
             if event.key == CONFIRM_KEY:
                 return "".join(initials)
@@ -167,30 +219,50 @@ def wait_for_quit(screen, entries, heading, title_font, body_font, clock):
             if event.type == pygame.QUIT:
                 return
             if event.type == pygame.KEYDOWN and event.key in QUIT_KEYS:
-                return
+                if confirm_quit(screen, title_font, body_font, clock):
+                    return
+                break
 
 
-def run_round(screen, clock, sound_effects, score_font):
+def run_round(screen, clock, sound_effects, score_font, title_font, body_font):
     """Run one round and return (score, end_message, quit_requested)."""
     snake = Snake(sound_effects)
     food_position = spawn_food(snake.body)
     score = 0
 
+    # Draw the starting board before accepting input so the quit dialog
+    # always has a complete game frame behind it, even before the first move.
+    draw_board(screen)
+    snake.draw(screen)
+    draw_food(screen, food_position)
+    show_score(screen, score, score_font)
+    present_frame(screen)
+
     while True:
         delta_time = min(clock.tick(FPS) / 1000.0, 0.1)
 
+        dialog_opened = False
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return score, None, True
 
             if event.type == pygame.KEYDOWN:
-                # BUTTON_1_2 is mapped to RETURN and always quits.
+                # BUTTON_1_2 (RETURN) or ESC opens the quit dialog.
                 if event.key in QUIT_KEYS:
-                    return score, None, True
+                    if confirm_quit(screen, title_font, body_font, clock):
+                        return score, None, True
+                    dialog_opened = True
+                    break
 
                 # Joystick/keyboard directions are handled by the Snake class.
                 if event.key in KEY_DIRECTIONS:
                     snake.request_direction(KEY_DIRECTIONS[event.key])
+
+        # Do not advance the snake or its collision timers on the frame
+        # that opened a dialog. The next frame gets a fresh delta_time.
+        if dialog_opened:
+            clock.tick()
+            continue
 
         ate_food, end_message = snake.update(delta_time, food_position)
         if end_message is not None:
@@ -236,7 +308,7 @@ def main():
         # is quitting back to the arcade launcher.
         while running:
             score, end_message, quit_requested = run_round(
-                screen, clock, sound_effects, score_font
+                screen, clock, sound_effects, score_font, title_font, body_font
             )
 
             if quit_requested:

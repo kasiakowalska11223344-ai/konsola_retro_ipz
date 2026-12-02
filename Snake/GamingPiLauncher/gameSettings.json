@@ -1,5 +1,5 @@
 {
-    "name": "Snake",
+    "gameName": "Snake",
     "GameInfo": {
         "gameTileImg": "imgs/logo.png",
         "gameDashboardImg": "imgs/gameDashboardImg.png",
@@ -9,8 +9,9 @@
     "GameSettings": {
         "exe": "main.py",
         "launcher": "python3",
-        "disableSound": "false",
-        "disableLights": "false",
+        "creditMode": "arcade",
+        "disableSound": "",
+        "disableLights": "",
         "KeyConfig": [
             {
                 "key": "JOY_UP",
@@ -53,7 +54,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "SPACE"
+                        "trigger": "space"
                     }
                 ]
             },
@@ -62,7 +63,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "RETURN"
+                        "trigger": "return"
                     }
                 ]
             }
