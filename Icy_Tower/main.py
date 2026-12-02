@@ -8,6 +8,7 @@ from entities import spawn_platform, get_theme
 from player import Player
 from ui import draw_sidebar, draw_game_over_modal
 from highscore import load_highscores, save_highscore
+from arcade_api import ArcadeApiClient
 
 
 def reset_game():
@@ -23,6 +24,7 @@ def reset_game():
 
 def main():
     pygame.init()
+    arcade_api = ArcadeApiClient()
 
     info = pygame.display.Info()
     MONITOR_W, MONITOR_H = info.current_w, info.current_h
@@ -40,15 +42,37 @@ def main():
     highscores = load_highscores()
     player, platforms, particles, current_floor, game_over, hurry_timer, speed_level, hurry_msg_timer = reset_game()
 
+    waiting_for_continue = False
+
+    def try_start_round():
+        """Pobiera 1 kredyt za 1 życie. Jeśli brak kredytów, prosi launcher o monetę."""
+        nonlocal player, platforms, particles, current_floor, game_over
+        nonlocal hurry_timer, speed_level, hurry_msg_timer, waiting_for_continue
+
+        if arcade_api.spend_credit(1):
+            player, platforms, particles, current_floor, game_over, hurry_timer, speed_level, hurry_msg_timer = reset_game()
+            waiting_for_continue = False
+        else:
+            game_over = True
+            if not waiting_for_continue:
+                waiting_for_continue = True
+                arcade_api.request_continue(max_credits=0)
+
+    # Pierwsze uruchomienie od razu pobiera 1 kredyt za pierwsze życie
+    try_start_round()
+
+    def quit_game():
+        arcade_api.stop()
+        pygame.quit()
+        sys.exit()
+
     while True:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                pygame.quit()
-                sys.exit()
+                quit_game()
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
-                    pygame.quit()
-                    sys.exit()
+                    quit_game()
                 if event.key == pygame.K_F11:
                     fullscreen = not fullscreen
                     if fullscreen:
@@ -59,8 +83,15 @@ def main():
                 if not game_over and event.key in (pygame.K_SPACE, pygame.K_UP, pygame.K_w):
                     player.queue_jump()
 
-                if game_over and event.key == pygame.K_r:
-                    player, platforms, particles, current_floor, game_over, hurry_timer, speed_level, hurry_msg_timer = reset_game()
+                if game_over and not waiting_for_continue and event.key == pygame.K_r:
+                    try_start_round()
+
+        # Obsługa odpowiedzi z launchera (wrzucenie monety / anulowanie)
+        if waiting_for_continue:
+            if arcade_api.consume_continue_granted():
+                try_start_round()
+            elif arcade_api.consume_continue_rejected():
+                waiting_for_continue = False
 
         if not game_over:
             player.handle_movement()
@@ -73,7 +104,6 @@ def main():
 
             if player.on_ground and player.current_platform:
                 plat = player.current_platform
-                # Przesuwamy gracza razem z ruchomą platformą
                 if plat.moving and not plat.broken:
                     player.rect.x += plat.dx
                     if player.rect.left < TOWER_LEFT:
@@ -155,7 +185,7 @@ def main():
         draw_sidebar(game_surface, player, hurry_timer, HURRY_INTERVAL, speed_level, highscores, font, ui_font)
 
         if game_over:
-            draw_game_over_modal(game_surface, player, highscores, font, ui_font)
+            draw_game_over_modal(game_surface, player, highscores, font, ui_font, waiting_for_continue)
 
         # --- SKALOWANIE NA MONITOR ---
         win_w, win_h = screen.get_size()

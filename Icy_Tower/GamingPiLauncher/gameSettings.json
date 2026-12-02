@@ -11,6 +11,7 @@
         "launcher": "python3",
         "disableSound": "",
         "disableLights": "",
+        "creditMode": "arcade",
         "KeyConfig": [
             {
                 "key": "JOY_LEFT",

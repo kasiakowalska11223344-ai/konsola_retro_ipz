@@ -24,7 +24,6 @@ def draw_sidebar(surface, player, hurry_timer, hurry_max, speed_level, highscore
     lvl_txt = font.render(f"TEMPO: x{speed_level}", True, (255, 200, 80))
     surface.blit(lvl_txt, (SIDEBAR_WIDTH // 2 - lvl_txt.get_width() // 2, 145))
 
-    # Nazwa aktualnego motywu (co 100 pięter)
     theme_name = get_theme(player.highest_floor)["name"]
     th_txt = font.render(f"STREFA: {theme_name}", True, (160, 210, 255))
     surface.blit(th_txt, (SIDEBAR_WIDTH // 2 - th_txt.get_width() // 2, 170))
@@ -72,14 +71,12 @@ def draw_sidebar(surface, player, hurry_timer, hurry_max, speed_level, highscore
     surface.blit(hi_val, (20, 700))
 
 
-def draw_game_over_modal(surface, player, highscores, font, ui_font):
-    """Rysuje tabelę TOP 5 wyników na środku ekranu po upadku."""
+def draw_game_over_modal(surface, player, highscores, font, ui_font, waiting_for_continue=False):
     tower_center_x = SIDEBAR_WIDTH + TOWER_WIDTH // 2
     box_w, box_h = 420, 360
     box_x = tower_center_x - box_w // 2
     box_y = GAME_HEIGHT // 2 - box_h // 2
 
-    # Półprzezroczyste tło tabeli
     pygame.draw.rect(surface, (20, 20, 32), (box_x, box_y, box_w, box_h), border_radius=12)
     pygame.draw.rect(surface, (220, 180, 60), (box_x, box_y, box_w, box_h), 3, border_radius=12)
 
@@ -94,7 +91,6 @@ def draw_game_over_modal(surface, player, highscores, font, ui_font):
 
     for i, entry in enumerate(highscores):
         y_pos = box_y + 105 + i * 36
-        # Podświetlamy na zielono nasz właśnie wbity wynik
         if not highlighted and entry["score"] == current_total and entry["floor"] == player.highest_floor:
             color = (100, 255, 120)
             highlighted = True
@@ -105,5 +101,12 @@ def draw_game_over_modal(surface, player, highscores, font, ui_font):
         row_surf = font.render(row_str, True, color)
         surface.blit(row_surf, (box_x + 55, y_pos))
 
-    restart_txt = font.render("Wciśnij [R], aby zagrać ponownie", True, (180, 200, 255))
+    if waiting_for_continue:
+        msg = "WRZUĆ MONETĘ / OCZEKIWANIE..."
+        msg_color = (255, 215, 0)
+    else:
+        msg = "Wciśnij [R], aby zagrać (1 KREDYT)"
+        msg_color = (180, 200, 255)
+
+    restart_txt = font.render(msg, True, msg_color)
     surface.blit(restart_txt, (tower_center_x - restart_txt.get_width() // 2, box_y + box_h - 40))
