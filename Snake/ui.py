@@ -1,8 +1,8 @@
-"""Text-only game UI: score, results, leaderboard, and initials entry."""
+"""Draw text UI onto the logical canvas; main.py presents the finished frame."""
 
 import pygame
 
-from settings import BLACK, RED, WHITE, WINDOW_WIDTH, WINDOW_HEIGHT, FPS
+from settings import BLACK, RED, WHITE, WINDOW_WIDTH, WINDOW_HEIGHT
 
 ACCENT = (255, 205, 70)
 MUTED = (170, 170, 170)
@@ -31,7 +31,6 @@ def draw_game_over(screen, score, message, title_font, body_font):
         WHITE,
         WINDOW_HEIGHT // 2 + 25,
     )
-    pygame.display.flip()
 
 
 def draw_leaderboard_rows(screen, entries, font, top=145):
@@ -65,8 +64,7 @@ def draw_save_prompt(screen, entries, score, selection, qualifies, title_font, b
     no_surface = body_font.render("NO", True, no_color)
     screen.blit(yes_surface, yes_surface.get_rect(center=(center_x - gap, 620)))
     screen.blit(no_surface, no_surface.get_rect(center=(center_x + gap, 620)))
-    _draw_centered(screen, "LEFT/RIGHT: CHOOSE   SPACE: CONFIRM", body_font, MUTED, 675)
-    pygame.display.flip()
+    _draw_centered(screen, "LEFT/RIGHT: CHOOSE   BLUE BUTTON: CONFIRM", body_font, MUTED, 675)
 
 
 def draw_initials_entry(screen, entries, score, initials, selected_index, title_font, body_font):
@@ -87,8 +85,7 @@ def draw_initials_entry(screen, entries, score, initials, selected_index, title_
         screen.blit(surface, surface.get_rect(center=(x, 590)))
 
     _draw_centered(screen, "UP/DOWN: LETTER   LEFT/RIGHT: SLOT", body_font, MUTED, 640)
-    _draw_centered(screen, "SPACE: SAVE   RETURN: QUIT", body_font, MUTED, 680)
-    pygame.display.flip()
+    _draw_centered(screen, "BLUE BUTTON: SAVE   RED BUTTON: QUIT", body_font, MUTED, 680)
 
 
 def draw_leaderboard_result(screen, entries, heading, title_font, body_font):
@@ -96,5 +93,36 @@ def draw_leaderboard_result(screen, entries, heading, title_font, body_font):
     screen.fill(BLACK)
     _draw_centered(screen, heading, title_font, ACCENT, 65)
     draw_leaderboard_rows(screen, entries, body_font, top=145)
-    _draw_centered(screen, "BUTTON 1_2 / RETURN: QUIT", body_font, WHITE, 650)
-    pygame.display.flip()
+    _draw_centered(screen, "RED BUTTON: QUIT", body_font, WHITE, 650)
+
+
+def draw_quit_confirmation(screen, selection, title_font, body_font):
+    """Draw a modal quit prompt over the frozen logical game canvas."""
+    # Dim the current screen without changing its layout or resolution.
+    overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
+    overlay.fill((0, 0, 0, 180))
+    screen.blit(overlay, (0, 0))
+
+    center_x = WINDOW_WIDTH // 2
+    center_y = WINDOW_HEIGHT // 2
+    panel = pygame.Rect(0, 0, 640, 250)
+    panel.center = (center_x, center_y)
+    pygame.draw.rect(screen, (24, 24, 24), panel)
+    pygame.draw.rect(screen, ACCENT, panel, 3)
+
+    _draw_centered(screen, "QUIT GAME?", title_font, ACCENT, center_y - 82)
+    _draw_centered(
+        screen, "RETURN TO THE ARCADE LAUNCHER?", body_font, WHITE, center_y - 38
+    )
+
+    # Use the same selection color and arcade font as the leaderboard.
+    for choice, offset in (("YES", -110), ("NO", 110)):
+        selected = choice == selection
+        label = f"> {choice} <" if selected else choice
+        surface = body_font.render(label, True, ACCENT if selected else MUTED)
+        screen.blit(surface, surface.get_rect(center=(center_x + offset, center_y + 8)))
+
+    _draw_centered(
+        screen, "LEFT/RIGHT: CHOOSE   BLUE BUTTON: CONFIRM", body_font, WHITE, center_y + 57
+    )
+    _draw_centered(screen, "RED BUTTON: CANCEL", body_font, MUTED, center_y + 90)
