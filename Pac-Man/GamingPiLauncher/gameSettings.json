@@ -1,0 +1,62 @@
+{
+    "gameName": "Pac-Man",
+    "GameInfo": {
+        "gameTileImg": "assets/logo.png",
+        "gameDashboardImg": "assets/gameDashboardImg.png",
+        "gameDescription": "Klasyczny Pac-Man",
+        "gameTextDecorationStyle": ""
+    },
+    "GameSettings": {
+        "exe": "main.py",
+        "launcher": "python3",
+        "launchParameters": [],
+        "creditMode": "arcade",
+        "KeyConfig": [
+            {
+                "key": "JOY_UP",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "up"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_DOWN",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "down"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_LEFT",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "left"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_RIGHT",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "right"
+                    }
+                ]
+            },
+            {
+                "key": "BUTTON_1_1",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "space"
+                    }
+                ]
+            }
+        ]
+    }
+}
