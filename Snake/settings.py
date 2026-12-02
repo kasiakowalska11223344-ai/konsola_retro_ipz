@@ -43,7 +43,7 @@ RED = (235, 65, 40)
 
 BOARD_LIGHT = (176, 176, 176)  # Light gray
 BOARD_DARK = (128, 128, 128)  # Gray
-WALL_COLOR = (64, 64, 64)  # Dark gray border around the board
+WALL_COLOR = (122, 171, 7)  # # Dark green
 
 SNAKE_COLOR = (57, 108, 232)
 FOOD_COLOR = RED

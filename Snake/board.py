@@ -1,6 +1,10 @@
 """Functions for drawing and positioning the game board."""
 
+from functools import lru_cache
+
 import pygame
+
+from sprites import load_tile_image
 
 from settings import (
     BLACK,
@@ -15,8 +19,6 @@ from settings import (
     CELL_SIZE,
     WALL_THICKNESS,
     WALL_COLOR,
-    BOARD_LIGHT,
-    BOARD_DARK,
 )
 
 
@@ -29,33 +31,29 @@ def grid_to_pixel(position):
     )
 
 
-def draw_board(screen):
-    """Draw the checkerboard playfield and its surrounding wall."""
-    # Keep the area outside the board and its border completely black.
-    screen.fill(BLACK)
-
-    pygame.draw.rect(
-        screen,
-        WALL_COLOR,
-        (
-            BOARD_LEFT,
-            BOARD_TOP,
-            BOARD_WIDTH + 2 * WALL_THICKNESS,
-            BOARD_HEIGHT + 2 * WALL_THICKNESS,
-        ),
-    )
+@lru_cache(maxsize=1)
+def _board_surface():
+    """Build the static checkerboard once instead of redrawing each tile."""
+    tile = load_tile_image("Tile.png")
+    tile2 = load_tile_image("Tile2.png")
+    surface = pygame.Surface((
+        BOARD_WIDTH + 2 * WALL_THICKNESS,
+        BOARD_HEIGHT + 2 * WALL_THICKNESS,
+    )).convert()
+    surface.fill(WALL_COLOR)
 
     for row in range(BOARD_ROWS):
         for column in range(BOARD_COLUMNS):
-            tile_color = BOARD_LIGHT if (row + column) % 2 == 0 else BOARD_DARK
+            # Even parity starts with Tile2 at grid coordinate (0, 0).
+            image = tile2 if (row + column) % 2 == 0 else tile
+            surface.blit(image, (
+                WALL_THICKNESS + column * CELL_SIZE,
+                WALL_THICKNESS + row * CELL_SIZE,
+            ))
+    return surface
 
-            pygame.draw.rect(
-                screen,
-                tile_color,
-                (
-                    BOARD_X + column * CELL_SIZE,
-                    BOARD_Y + row * CELL_SIZE,
-                    CELL_SIZE,
-                    CELL_SIZE,
-                ),
-            )
+
+def draw_board(screen):
+    """Draw the textured checkerboard and its existing surrounding walls."""
+    screen.fill(BLACK)
+    screen.blit(_board_surface(), (BOARD_LEFT, BOARD_TOP))
