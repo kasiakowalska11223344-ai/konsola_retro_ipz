@@ -252,7 +252,7 @@ class Game:
                 color = YELLOW
             else:
                 text_str = "GAME OVER"
-                sub_str = "SPACE aby zagrać ponownie"
+                sub_str = "CZERWONY PRZYCISK aby zagrać ponownie"
                 color = (255, 0, 0)
 
             text = self.font_big.render(text_str, True, color)
