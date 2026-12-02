@@ -26,6 +26,47 @@ CONFIRM_KEY = pygame.K_SPACE
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
+def fit_viewport(display_size, canvas_size):
+    """Return a centered viewport that preserves the game's aspect ratio."""
+    display_width, display_height = display_size
+    canvas_width, canvas_height = canvas_size
+
+    if display_width * canvas_height <= display_height * canvas_width:
+        width = display_width
+        height = max(1, width * canvas_height // canvas_width)
+    else:
+        height = display_height
+        width = max(1, height * canvas_width // canvas_height)
+
+    return (
+        (display_width - width) // 2,
+        (display_height - height) // 2,
+        width,
+        height,
+    )
+
+
+def present_frame(screen):
+    """Scale the logical game canvas onto the actual fullscreen display."""
+    display = pygame.display.get_surface()
+    if display is None:
+        return
+
+    viewport = pygame.Rect(fit_viewport(display.get_size(), screen.get_size()))
+
+    # Black letterbox/pillarbox bars on monitors with a different aspect ratio.
+    display.fill((0, 0, 0))
+
+    if viewport.size == screen.get_size():
+        display.blit(screen, viewport.topleft)
+    else:
+        # Nearest-neighbor scaling preserves the pixel-art style. Scale directly
+        # into the display region to avoid allocating a large surface every frame.
+        pygame.transform.scale(screen, viewport.size, display.subsurface(viewport))
+
+    pygame.display.flip()
+
+
 def wait_for_game_over(screen, score, message, title_font, body_font, clock):
     """Show the result for two seconds, while still allowing an immediate quit."""
     start_time = pygame.time.get_ticks()
@@ -33,6 +74,7 @@ def wait_for_game_over(screen, score, message, title_font, body_font, clock):
     while pygame.time.get_ticks() - start_time < 2000:
         clock.tick(FPS)
         draw_game_over(screen, score, message, title_font, body_font)
+        present_frame(screen)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -52,6 +94,7 @@ def ask_to_save_score(screen, entries, score, qualifies, title_font, body_font, 
         draw_save_prompt(
             screen, entries, score, selection, qualifies, title_font, body_font
         )
+        present_frame(screen)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -86,6 +129,7 @@ def enter_initials(screen, entries, score, title_font, body_font, clock):
             title_font,
             body_font,
         )
+        present_frame(screen)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -117,6 +161,7 @@ def wait_for_quit(screen, entries, heading, title_font, body_font, clock):
     while True:
         clock.tick(FPS)
         draw_leaderboard_result(screen, entries, heading, title_font, body_font)
+        present_frame(screen)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -163,7 +208,7 @@ def run_round(screen, clock, sound_effects, score_font):
         snake.draw(screen)
         draw_food(screen, food_position)
         show_score(screen, score, score_font)
-        pygame.display.flip()
+        present_frame(screen)
 
 
 def main():
@@ -174,10 +219,12 @@ def main():
     title_font = load_game_font(18)
     body_font = load_game_font(12)
 
-    screen = pygame.display.set_mode(
-        (WINDOW_WIDTH, WINDOW_HEIGHT),
-        pygame.FULLSCREEN,
-    )
+    # Use the monitor's native desktop resolution for the real display.
+    pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+
+    # All game logic and UI still use the fixed 1280 x 720 coordinate system.
+    # The canvas is scaled only when a completed frame is presented.
+    screen = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT)).convert()
     pygame.mouse.set_visible(False)
 
     clock = pygame.time.Clock()
