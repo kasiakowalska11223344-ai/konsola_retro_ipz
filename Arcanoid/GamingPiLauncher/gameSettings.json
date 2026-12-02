@@ -36,7 +36,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "SPACE"
+                        "trigger": "space"
                     }
                 ]
             },
@@ -45,7 +45,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "RETURN"
+                        "trigger": "return"
                     }
                 ]
             }
