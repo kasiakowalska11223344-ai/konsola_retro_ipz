@@ -40,6 +40,13 @@ class Ghost:
             self.direction = -self.direction
             self.last_decision_tile = None
 
+    def reverse_direction(self):
+        in_ghost_house = (10 * CELL_SIZE < self.pos.x < 18 * CELL_SIZE) and (
+                    12 * CELL_SIZE < self.pos.y < 16 * CELL_SIZE)
+        if not in_ghost_house:
+            self.direction = -self.direction
+            self.last_decision_tile = None
+
     def respawn(self):
         self.pos.x = self.start_grid_x * CELL_SIZE + CELL_SIZE // 2
         self.pos.y = self.start_grid_y * CELL_SIZE + CELL_SIZE // 2
@@ -94,8 +101,9 @@ class Ghost:
         cell_center_x = grid_x * CELL_SIZE + CELL_SIZE // 2
         cell_center_y = grid_y * CELL_SIZE + CELL_SIZE // 2
 
-        is_centered_x = abs(self.pos.x - cell_center_x) <= current_speed
-        is_centered_y = abs(self.pos.y - cell_center_y) <= current_speed
+        tolerance = max(current_speed, 3)
+        is_centered_x = abs(self.pos.x - cell_center_x) <= tolerance
+        is_centered_y = abs(self.pos.y - cell_center_y) <= tolerance
 
         if is_centered_x and is_centered_y and 0 < self.pos.x < WIDTH and self.last_decision_tile != current_tile:
             self.pos.x = cell_center_x

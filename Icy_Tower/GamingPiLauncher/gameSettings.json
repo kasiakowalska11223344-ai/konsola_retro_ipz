@@ -1,0 +1,53 @@
+{
+    "gameName": "Icy_Tower",
+    "GameInfo": {
+        "gameTileImg": "imgs/logo.png",
+        "gameDashboardImg": "imgs/gameDashboardImg.png",
+        "gameDescription": "Icy_Tower description",
+        "gameTextDecorationStyle": ""
+    },
+    "GameSettings": {
+        "exe": "main.py",
+        "launcher": "python3",
+        "disableSound": "",
+        "disableLights": "",
+        "KeyConfig": [
+            {
+                "key": "JOY_LEFT",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "a"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_RIGHT",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "d"
+                    }
+                ]
+            },
+            {
+                "key": "BUTTON_1_1",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "space"
+                    }
+                ]
+            },
+            {
+                "key": "BUTTON_1_2",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "r"
+                    }
+                ]
+            }
+        ]
+    }
+}
