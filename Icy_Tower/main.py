@@ -5,6 +5,8 @@ from settings import (
     WALL_WIDTH, TOWER_LEFT, TOWER_RIGHT, FPS, HURRY_INTERVAL
 )
 from entities import spawn_platform, get_theme
+# [TEXTURES] Odkomentuj poniższą linię po odkomentowaniu pliku textures.py:
+# from textures import draw_tiled_background, draw_tiled_walls
 from player import Player
 from ui import draw_sidebar, draw_game_over_modal
 from highscore import load_highscores, save_highscore
@@ -43,15 +45,21 @@ def main():
     player, platforms, particles, current_floor, game_over, hurry_timer, speed_level, hurry_msg_timer = reset_game()
 
     waiting_for_continue = False
+    # [TEXTURES] Odkomentuj poniższą zmienną, żeby tło i ściany przewijały się płynnie z wieżą:
+    # total_scroll = 0.0
 
     def try_start_round():
         """Pobiera 1 kredyt za 1 życie. Jeśli brak kredytów, prosi launcher o monetę."""
         nonlocal player, platforms, particles, current_floor, game_over
         nonlocal hurry_timer, speed_level, hurry_msg_timer, waiting_for_continue
+        # [TEXTURES] Dodaj też do nonlocal:
+        # nonlocal total_scroll
 
         if arcade_api.spend_credit(1):
             player, platforms, particles, current_floor, game_over, hurry_timer, speed_level, hurry_msg_timer = reset_game()
             waiting_for_continue = False
+            # [TEXTURES] Reset przewijania tekstur przy nowej rundzie:
+            # total_scroll = 0.0
         else:
             game_over = True
             if not waiting_for_continue:
@@ -147,6 +155,8 @@ def main():
                 player.rect.y += scroll
                 for plat in platforms:
                     plat.rect.y += scroll
+                # [TEXTURES] Przesuwanie tekstur ścian i tła razem ze scrollem:
+                # total_scroll += scroll
 
             for part in particles:
                 part.update(scroll)
@@ -167,6 +177,12 @@ def main():
         # --- RYSOWANIE ---
         current_theme = get_theme(player.highest_floor)
         game_surface.fill(current_theme["bg"])
+
+        # [TEXTURES] Odkomentuj poniższy blok (i usuń/zakomentuj 2 linie pygame.draw.rect pod nim):
+        # draw_tiled_background(game_surface, player.highest_floor, scroll_offset=total_scroll, parallax=0.5)
+        # if not draw_tiled_walls(game_surface, player.highest_floor, scroll_offset=total_scroll):
+        #     pygame.draw.rect(game_surface, current_theme["wall"], (SIDEBAR_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
+        #     pygame.draw.rect(game_surface, current_theme["wall"], (GAME_WIDTH - WALL_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
 
         pygame.draw.rect(game_surface, current_theme["wall"], (SIDEBAR_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
         pygame.draw.rect(game_surface, current_theme["wall"], (GAME_WIDTH - WALL_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
