@@ -11,7 +11,7 @@ from entities import Particle
 class Player:
     def __init__(self):
         start_x = SIDEBAR_WIDTH + (TOWER_WIDTH // 2) - 20
-        self.rect = pygame.Rect(start_x, GAME_HEIGHT - 100, 40, 50)
+        self.rect = pygame.FRect(start_x, GAME_HEIGHT - 100, 40, 50)
         self.vel = pygame.Vector2(0, 0)
         self.acc = pygame.Vector2(0, 0)
         self.on_ground = False
