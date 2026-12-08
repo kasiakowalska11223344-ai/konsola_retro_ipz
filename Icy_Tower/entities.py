@@ -1,6 +1,8 @@
 import pygame
 import random
 from settings import TOWER_LEFT, TOWER_RIGHT, TOWER_WIDTH, WALL_WIDTH
+# [TEXTURES] Odkomentuj poniższą linię po odkomentowaniu pliku textures.py:
+# from textures import draw_tiled_platform
 
 THEMES = [
     {   # 0 - 99: Kamienny loch
@@ -57,7 +59,7 @@ class Particle:
 
 class Platform:
     def __init__(self, x, y, width, floor_num, fragile=False, moving=False, move_speed=0.0):
-        self.rect = pygame.FRect(x, y, width, 18)
+        self.rect = pygame.Rect(x, y, width, 18)
         self.floor_num = floor_num
         self.fragile = fragile
         self.shaking = False
@@ -114,6 +116,14 @@ class Platform:
         else:
             color = theme["plat"]
             border_col = theme["border"]
+
+        # [TEXTURES] Odkomentuj poniższy blok (i usuń/zakomentuj 2 linie pygame.draw.rect pod nim):
+        # drawn_with_tiles = draw_tiled_platform(
+        #     surface, draw_rect, self.floor_num, fragile=self.fragile, moving=self.moving
+        # )
+        # if not drawn_with_tiles:
+        #     pygame.draw.rect(surface, color, draw_rect, border_radius=5)
+        #     pygame.draw.rect(surface, border_col, draw_rect, 2, border_radius=5)
 
         pygame.draw.rect(surface, color, draw_rect, border_radius=5)
         pygame.draw.rect(surface, border_col, draw_rect, 2, border_radius=5)
