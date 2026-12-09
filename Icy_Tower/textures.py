@@ -74,11 +74,11 @@ SPECIAL_PLATFORM_TEXTURES = {
         "plat_mid": "assets/broken.png",
         "plat_right": None,
     },
-    # "moving": {
-    #     "plat_left": "assets/moving_left.png",
-    #     "plat_mid": "assets/moving_mid.png",
-    #     "plat_right": "assets/moving_right.png",
-    # },
+    "moving": {
+        "plat_left": None,
+        "plat_mid": "assets/moving.png",
+        "plat_right": None,
+    },
 }
 
 
