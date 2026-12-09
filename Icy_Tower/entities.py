@@ -53,7 +53,7 @@ class Particle:
 
 class Platform:
     def __init__(self, x, y, width, floor_num, fragile=False, moving=False, move_speed=0.0):
-        self.rect = pygame.FRect(x, y, width, 18)
+        self.rect = pygame.Rect(x, y, width, 18)
         self.floor_num = floor_num
         self.fragile = fragile
         self.shaking = False
