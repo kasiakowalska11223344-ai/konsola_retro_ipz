@@ -3,7 +3,7 @@
   "GameInfo": {
     "gameTileImg": "imgs/logo.png",
     "gameDashboardImg": "imgs/gameDashboardImg.png",
-    "gameDescription": "Snake description",
+    "gameDescription": "Zbieraj jabłka, unikaj zderzeń i pobijaj rekordy w klasycznej grze Snake!",
     "gameTextDecorationStyle": ""
   },
   "GameSettings": {
