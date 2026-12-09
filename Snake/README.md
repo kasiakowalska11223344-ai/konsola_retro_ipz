@@ -28,7 +28,7 @@ the launcher's `configs/gameList.json` when installing the game on the cabinet.
 
 - The snake waits for the first valid direction input before moving.
 - The playable board is 17 x 15 tiles, with 40 x 40 pixel tiles, a textured green
-  checkerboard, one-tile-thick walls and a black background.
+  checkerboard, one-tile-thick green walls (`#7AAB07`) and a black background.
 - The snake moves smoothly at 8 tiles per second and turns at tile
   intersections. A 60 ms late-turn grace window allows slightly late inputs.
 - Wall contact has a separate 60 ms grace window to allow a turn away from
@@ -58,23 +58,44 @@ mouse cursor is hidden while the game is running.
 | Joystick down  | S / Down arrow      | Move down / previous letter                    |
 | Joystick left  | A / Left arrow      | Move left / select menu option or letter slot  |
 | Joystick right | D / Right arrow     | Move right / select menu option or letter slot |
-| `BUTTON_1_1`   | SPACE               | Confirm a menu choice or save initials         |
-| `BUTTON_1_2`   | RETURN              | Open the quit confirmation dialog              |
+| Blue button    | SPACE               | Confirm a menu choice or save initials         |
+| Red button     | RETURN              | Open the quit confirmation dialog              |
 
 Arrow keys and WASD work during desktop testing. ESC also opens the quit
 confirmation dialog. The remaining arcade buttons have no assigned action.
 
+## Arcade credits and lives
+
+Set `"creditMode": "arcade"` inside `GameSettings` in
+`GamingPiLauncher/gameSettings.json`. The launcher supplies
+`GPI_LAUNCHER_CREDIT_MODE=arcade` and may override the default API address
+(`http://127.0.0.1:5055/api/v1`) through `GPI_LAUNCHER_ARCADE_API_URL`.
+
+Each launch of Snake consumes exactly one credit via `POST /credits/spend`
+with `{"amount": 1}`, before the round starts (even before the first joystick
+input). A collision or a confirmed quit ends the one-life attempt. The game
+never deducts another credit for death, the leaderboard, or exiting afterward;
+there are no refunds or continues. Additional tokens stay in the launcher pool.
+
+If the credit request is rejected or cannot be verified, no round starts.
+The player can return to the launcher. Payment requests are not retried
+automatically because a timeout could occur after a credit was deducted.
+When run directly on a desktop without the arcade-mode environment variable,
+no API requests are made and the game can be tested for free.
+
 ## Quit confirmation
 
-Press `BUTTON_1_2` / RETURN (or ESC on a keyboard) to open the quit dialog.
+Press red button / RETURN (or ESC on a keyboard) to open the quit dialog.
 The dialog is available during gameplay, on the game-over screen, during
 score-saving and initials entry, and on the final leaderboard.
 
 - The current screen stays visible behind the dialog; gameplay and the
   game-over countdown pause while it is open.
 - NO is selected by default. LEFT selects YES and RIGHT selects NO.
-- Press `BUTTON_1_1` / SPACE to confirm the selected option.
+- Press blue button / SPACE to confirm the selected option.
 - YES exits the game. NO closes the dialog and restores the previous state.
+- During a live round, the dialog warns that quitting forfeits the current
+  life. After a round ends, the ordinary confirmation has no life-loss warning.
 - Press RETURN or ESC again to cancel the dialog without quitting.
 
 Closing the application through the operating system still exits directly.
@@ -102,7 +123,7 @@ its temporary files.
 - Gameplay images: `assets/images/`
 - Apple: `assets/images/Japko.png`
 - Checkerboard: `assets/images/Tile2.png` (top-left) and `assets/images/Tile.png`
-- Snake: `assets/images/Snakehead.png` and `assets/images/Snakeskin.png`
+- Snake: `assets/images/Snakhead.png` (or `Snakehead.png`) and `assets/images/Snakeskin.png`
 - Font: `assets/fonts/PressStart2P-Regular.ttf` (used for all game text)
 - Sound effects: `assets/sounds/*.wav`
 - Launcher thumbnail: `GamingPiLauncher/imgs/logo.png`
@@ -133,6 +154,7 @@ Snake/
 ├── ui.py                             # Score, leaderboard and quit dialog
 ├── fonts.py                          # Shared arcade font loader
 ├── sounds.py                         # Sound effect loading and playback
+├── arcade_api.py                     # One-credit arcade session
 ├── leaderboard.py                    # Persistent top-ten scores
 ├── leaderboard.json                 # Created locally when scores are saved
 ├── .gitignore
@@ -147,7 +169,7 @@ Snake/
     │   ├── Japko.png                 # Apple sprite
     │   ├── Tile.png                  # Alternate board tile
     │   ├── Tile2.png                 # Top-left board tile
-    │   ├── Snakehead.png             # Or Snakhead.png; grafiki/ fallback supported
+    │   ├── Snakhead.png              # Or Snakehead.png; grafiki/ fallback supported
     │   └── Snakeskin.png             # Body sprite; grafiki/ fallback supported
     ├── fonts/
     │   └── PressStart2P-Regular.ttf

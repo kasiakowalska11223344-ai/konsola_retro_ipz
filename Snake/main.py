@@ -2,6 +2,7 @@
 
 import pygame
 
+from arcade_api import ArcadeApiClient, CreditApiError
 from board import draw_board
 from fonts import load_game_font
 from food import draw_food, spawn_food
@@ -14,6 +15,7 @@ from settings import FPS, KEY_DIRECTIONS, WINDOW_WIDTH, WINDOW_HEIGHT
 from snake import Snake
 from sounds import SoundEffects
 from ui import (
+    draw_credit_notice,
     draw_game_over,
     draw_initials_entry,
     draw_leaderboard_result,
@@ -68,7 +70,7 @@ def present_frame(screen):
     pygame.display.flip()
 
 
-def confirm_quit(screen, title_font, body_font, clock):
+def confirm_quit(screen, title_font, body_font, clock, life_at_risk=False):
     """Pause the current screen and ask for confirmation before exiting.
 
     Return True only for a confirmed exit or an operating-system close event.
@@ -80,7 +82,9 @@ def confirm_quit(screen, title_font, body_font, clock):
     while True:
         clock.tick(FPS)
         screen.blit(background, (0, 0))
-        draw_quit_confirmation(screen, selection, title_font, body_font)
+        draw_quit_confirmation(
+            screen, selection, title_font, body_font, life_at_risk=life_at_risk
+        )
         present_frame(screen)
 
         for event in pygame.event.get():
@@ -249,7 +253,9 @@ def run_round(screen, clock, sound_effects, score_font, title_font, body_font):
             if event.type == pygame.KEYDOWN:
                 # BUTTON_1_2 (RETURN) or ESC opens the quit dialog.
                 if event.key in QUIT_KEYS:
-                    if confirm_quit(screen, title_font, body_font, clock):
+                    if confirm_quit(
+                            screen, title_font, body_font, clock, life_at_risk=True
+                    ):
                         return score, None, True
                     dialog_opened = True
                     break
@@ -283,6 +289,21 @@ def run_round(screen, clock, sound_effects, score_font, title_font, body_font):
         present_frame(screen)
 
 
+def wait_for_credit_notice(screen, title_font, body_font, clock, heading, detail):
+    """No paid round is allowed after a refused or uncertain credit request."""
+    while True:
+        clock.tick(FPS)
+        draw_credit_notice(screen, heading, detail, title_font, body_font)
+        present_frame(screen)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return
+            if event.type == pygame.KEYDOWN and (
+                    event.key in QUIT_KEYS or event.key == CONFIRM_KEY
+            ):
+                return
+
+
 def main():
     pygame.init()
     pygame.display.set_caption("Snake")
@@ -301,9 +322,29 @@ def main():
 
     clock = pygame.time.Clock()
     sound_effects = SoundEffects()
+    arcade_api = ArcadeApiClient()
     running = True
 
     try:
+        # Buy exactly one attempt at launch, even before the first movement.
+        # Death and quitting both end that attempt; neither sends another POST.
+        try:
+            authorized = arcade_api.start_session()
+        except CreditApiError as error:
+            print(f"Arcade credit error: {error}")
+            wait_for_credit_notice(
+                screen, title_font, body_font, clock,
+                "CREDIT API ERROR", "PAYMENT NOT VERIFIED. CHECK WITH OPERATOR."
+            )
+            return
+
+        if not authorized:
+            wait_for_credit_notice(
+                screen, title_font, body_font, clock,
+                "CREDIT NOT AVAILABLE", "INSERT A TOKEN AT THE LAUNCHER."
+            )
+            return
+
         # Run one round. After the leaderboard, the only available action
         # is quitting back to the arcade launcher.
         while running:

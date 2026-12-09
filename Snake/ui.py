@@ -64,7 +64,7 @@ def draw_save_prompt(screen, entries, score, selection, qualifies, title_font, b
     no_surface = body_font.render("NO", True, no_color)
     screen.blit(yes_surface, yes_surface.get_rect(center=(center_x - gap, 620)))
     screen.blit(no_surface, no_surface.get_rect(center=(center_x + gap, 620)))
-    _draw_centered(screen, "LEFT/RIGHT: CHOOSE   BLUE BUTTON: CONFIRM", body_font, MUTED, 675)
+    _draw_centered(screen, "LEFT/RIGHT: CHOOSE   SPACE: CONFIRM", body_font, MUTED, 675)
 
 
 def draw_initials_entry(screen, entries, score, initials, selected_index, title_font, body_font):
@@ -85,7 +85,7 @@ def draw_initials_entry(screen, entries, score, initials, selected_index, title_
         screen.blit(surface, surface.get_rect(center=(x, 590)))
 
     _draw_centered(screen, "UP/DOWN: LETTER   LEFT/RIGHT: SLOT", body_font, MUTED, 640)
-    _draw_centered(screen, "BLUE BUTTON: SAVE   RED BUTTON: QUIT", body_font, MUTED, 680)
+    _draw_centered(screen, "SPACE: SAVE   RETURN: QUIT", body_font, MUTED, 680)
 
 
 def draw_leaderboard_result(screen, entries, heading, title_font, body_font):
@@ -93,10 +93,10 @@ def draw_leaderboard_result(screen, entries, heading, title_font, body_font):
     screen.fill(BLACK)
     _draw_centered(screen, heading, title_font, ACCENT, 65)
     draw_leaderboard_rows(screen, entries, body_font, top=145)
-    _draw_centered(screen, "RED BUTTON: QUIT", body_font, WHITE, 650)
+    _draw_centered(screen, "BUTTON 1_2 / RETURN: QUIT", body_font, WHITE, 650)
 
 
-def draw_quit_confirmation(screen, selection, title_font, body_font):
+def draw_quit_confirmation(screen, selection, title_font, body_font, life_at_risk=False):
     """Draw a modal quit prompt over the frozen logical game canvas."""
     # Dim the current screen without changing its layout or resolution.
     overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
@@ -105,15 +105,20 @@ def draw_quit_confirmation(screen, selection, title_font, body_font):
 
     center_x = WINDOW_WIDTH // 2
     center_y = WINDOW_HEIGHT // 2
-    panel = pygame.Rect(0, 0, 640, 250)
+    panel = pygame.Rect(0, 0, 700, 300)
     panel.center = (center_x, center_y)
     pygame.draw.rect(screen, (24, 24, 24), panel)
     pygame.draw.rect(screen, ACCENT, panel, 3)
 
-    _draw_centered(screen, "QUIT GAME?", title_font, ACCENT, center_y - 82)
+    _draw_centered(screen, "QUIT GAME?", title_font, ACCENT, center_y - 112)
     _draw_centered(
-        screen, "RETURN TO THE ARCADE LAUNCHER?", body_font, WHITE, center_y - 38
+        screen, "RETURN TO THE ARCADE LAUNCHER?", body_font, WHITE, center_y - 70
     )
+
+    if life_at_risk:
+        _draw_centered(
+            screen, "QUITTING WILL COST YOUR LIFE!", body_font, RED, center_y - 35
+        )
 
     # Use the same selection color and arcade font as the leaderboard.
     for choice, offset in (("YES", -110), ("NO", 110)):
@@ -123,6 +128,17 @@ def draw_quit_confirmation(screen, selection, title_font, body_font):
         screen.blit(surface, surface.get_rect(center=(center_x + offset, center_y + 8)))
 
     _draw_centered(
-        screen, "LEFT/RIGHT: CHOOSE   BLUE BUTTON: CONFIRM", body_font, WHITE, center_y + 57
+        screen, "LEFT/RIGHT: CHOOSE   SPACE: CONFIRM", body_font, WHITE, center_y + 57
     )
-    _draw_centered(screen, "RED BUTTON: CANCEL", body_font, MUTED, center_y + 90)
+    _draw_centered(screen, "RETURN / ESC: CANCEL", body_font, MUTED, center_y + 90)
+
+
+def draw_credit_notice(screen, heading, detail, title_font, body_font):
+    """Explain why no round can start and offer a return to the launcher."""
+    screen.fill(BLACK)
+    center_y = WINDOW_HEIGHT // 2
+    _draw_centered(screen, heading, title_font, ACCENT, center_y - 65)
+    _draw_centered(screen, detail, body_font, WHITE, center_y)
+    _draw_centered(
+        screen, "SPACE / RETURN: BACK TO LAUNCHER", body_font, MUTED, center_y + 65
+    )
