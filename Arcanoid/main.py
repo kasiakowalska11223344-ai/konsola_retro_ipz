@@ -157,10 +157,6 @@ x = screen.get_width()
 paddle_width = 150
 paddle_height = 20
 
-#ball parameters
-ballSpeed_x = 0.0
-ballSpeed_y = 0.0
-
 #brick parameters
 first_brick_x = 85
 first_brick_y = 60
@@ -170,7 +166,13 @@ brick_padding = 10 #łącznie 90
 
 ball_radius = 20
 paddle = pygame.Rect(x/2 - 75, y - 30, paddle_width, paddle_height)
-ball = pygame.Rect(x/2 - ball_radius/2, y - 30 -ball_radius,ball_radius, ball_radius)
+#ball = pygame.Rect(x/2 - ball_radius/2, y - 30 -ball_radius,ball_radius, ball_radius)
+balls = [{
+    "rect": pygame.Rect(x / 2 - ball_radius / 2, y - 30 - ball_radius,
+                        ball_radius, ball_radius),
+    "speed_x": 0.0,
+    "speed_y": 0.0,
+}]
 wall_left = pygame.Rect(0,0,10,y)
 wall_right = pygame.Rect(x-10,0,10,y)
 wall_up = pygame.Rect(10,0,x-20,10)
@@ -234,9 +236,14 @@ def ball_brick_side_collision(ball, brick, _ballSpeed_x, _ballSpeed_y):
     return _ballSpeed_x, _ballSpeed_y
 
 def ball_paddle_start():
-    ball.x = x / 2 - ball_radius / 2
-    ball.y = y - 30 - ball_radius
-    paddle.x = x / 2 - 75
+    balls.clear()
+    balls.append({
+        "rect": pygame.Rect(x / 2 - ball_radius / 2, y - 30 - ball_radius,
+                            ball_radius, ball_radius),
+        "speed_x": 0.0,
+        "speed_y": 0.0,
+    })
+    paddle.x = x / 2 - paddle.width / 2
     paddle.y = y - 30
 
 wider_paddle_enabled = False
@@ -249,9 +256,19 @@ def wider_paddle_stop():
     return False
 
 more_balls = False
-def more_balls_powerup(current_ballx,current_bally):
-    ball1 = pygame.Rect(current_ballx, current_bally, ball_radius, ball_radius)
-    ball2 = pygame.Rect(current_ballx, current_bally, ball_radius, ball_radius)
+def more_balls_powerup(current_ball):
+    rect = current_ball["rect"]
+
+    balls.append({
+        "rect": rect.copy(),
+        "speed_x": -3.0,
+        "speed_y": current_ball["speed_y"],
+    })
+    balls.append({
+        "rect": rect.copy(),
+        "speed_x": 3.0,
+        "speed_y": current_ball["speed_y"],
+    })
 
 def request_launcher_continue():
     global running_game, waiting_for_credit, continue_requested
@@ -268,7 +285,7 @@ def request_launcher_continue():
 def start_session_with_credit():
     global running_game, session_active
     global waiting_for_credit, continue_requested
-    global ballSpeed_x, ballSpeed_y
+
 
     if arcade_api.spend_credit(1):
         session_active = True
@@ -277,8 +294,9 @@ def start_session_with_credit():
         running_game = True
 
         # Uruchom piłkę przy rozpoczęciu sesji.
-        if ballSpeed_x == 0 and ballSpeed_y == 0:
-            ballSpeed_y = -5
+        for current_ball in balls:
+            if current_ball["speed_x"] == 0 and current_ball["speed_y"] == 0:
+                current_ball["speed_y"] = -5
     else:
         request_launcher_continue()
 
@@ -299,28 +317,39 @@ while running:
 
     screen.fill("black")
 
-    pygame.draw.rect(screen, "red", ball, border_radius = 15)
+    for current_ball in balls:
+        pygame.draw.rect(screen, "red", current_ball["rect"], border_radius=15)
     pygame.draw.rect(screen, "blue", paddle,border_radius=10)
+
     for i in range(len(bricks)):
         for j in range(len(bricks[i])):
             if bricks[i][j]:
-                if(brick_hit_counter[i][j]<=0):
-                    screen.blit(bricks_no_damaged[bricks_lvl_matrix[i][j]-1],bricks[i][j])
+                if (brick_hit_counter[i][j] <= 0):
+                    screen.blit(bricks_no_damaged[bricks_lvl_matrix[i][j] - 1], bricks[i][j])
                 else:
-                    screen.blit(bricks_damaged[bricks_lvl_matrix[i][j]-1],bricks[i][j])
-                #pygame.draw.rect(screen,colors[i] if bricks_lvl_matrix[i][j] <= 1 else "yellow", bricks[i][j])
-            if bricks[i][j] and ball.colliderect(bricks[i][j]):
-                if (paddle.width <= 150 and (random.randint(0,100)<=5)):
-                    wider_paddle_timer, wider_paddle_enabled = wider_paddle_powerup()
-                COMBO += 1
-                dzwiek_odbicia.play()
-                ballSpeed_x,ballSpeed_y = ball_brick_side_collision(ball,bricks[i][j],ballSpeed_x,ballSpeed_y)
-                brick_hit_counter[i][j] += 1
-                if(bricks_lvl_matrix[i][j] == brick_hit_counter[i][j]):
-                    SCORE += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
-                    LIFE_UP_COUNTER += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
-                    bricks[i][j] = None
-                    bricks_lvl_matrix[i][j] = 0
+                    screen.blit(bricks_damaged[bricks_lvl_matrix[i][j] - 1], bricks[i][j])
+
+    for ball in balls:
+        rect = ball["rect"]
+        for i in range(len(bricks)):
+            for j in range(len(bricks[i])):
+                    #pygame.draw.rect(screen,colors[i] if bricks_lvl_matrix[i][j] <= 1 else "yellow", bricks[i][j])
+                if bricks[i][j] and rect.colliderect(bricks[i][j]):
+                    if (paddle.width <= 150 and (random.randint(0,100)<=5)):
+                        wider_paddle_timer, wider_paddle_enabled = wider_paddle_powerup()
+                    if (random.randint(0,100)<=7):
+                        more_balls_powerup(ball)
+                    COMBO += 1
+                    dzwiek_odbicia.play()
+                    ball["speed_x"], ball["speed_y"] = ball_brick_side_collision(
+                        rect, bricks[i][j], ball["speed_x"], ball["speed_y"]
+                    )
+                    brick_hit_counter[i][j] += 1
+                    if(bricks_lvl_matrix[i][j] == brick_hit_counter[i][j]):
+                        SCORE += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
+                        LIFE_UP_COUNTER += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
+                        bricks[i][j] = None
+                        bricks_lvl_matrix[i][j] = 0
 
     keys = pygame.key.get_pressed()
     text_score = score_font.render(f"SCORE {SCORE}", True, (255, 255, 255))
@@ -363,8 +392,9 @@ while running:
     if all(brick == 0 for layer in bricks_lvl_matrix for brick in layer):
         notofication.play()
         LEVEL += 1
-        ballSpeed_y = 0
-        ballSpeed_x = 0
+        for current_ball in balls:
+            current_ball["speed_x"] = 0
+            current_ball["speed_y"] = 0
         ball_paddle_start()
         running_game = False
         bricks, bricks_lvl_matrix, brick_hit_counter = generate_bricks()
@@ -392,44 +422,56 @@ while running:
     if keys[pygame.K_SPACE] and not exit_game:
         if session_active:
             running_game = True
-            if ballSpeed_x==0 and ballSpeed_y==0:
-                ballSpeed_y = -5
+            for current_ball in balls:
+                if current_ball["speed_x"] == 0 and current_ball["speed_y"] == 0:
+                    current_ball["speed_y"] = -5
         elif not waiting_for_credit:
             # Nowa sesja wymaga jednego kredytu.
             start_session_with_credit()
 
-    if ball.colliderect(paddle):
-        COMBO = 0
-        dzwiek_odbicia.play()
-        if ball.centerx == paddle.x:
-            ballSpeed_y = -abs(ballSpeed_y)
-        else:
-            ballSpeed_y = -abs(ballSpeed_y)
-            ballSpeed_x = (2 * abs((ball.x + 75 - paddle.x + 75)/(paddle_width/2))) * abs(ballSpeed_x+0.00001)/(ballSpeed_x+0.00001)
+    for current_ball in balls[:]:
+        rect = current_ball["rect"]
 
-    if ball.centery > paddle.y:
-        ballSpeed_y = 0
-        ballSpeed_x = 0
-        ball_paddle_start()
+        # Ruch piłki
+        rect.x += current_ball["speed_x"]
+        rect.y += current_ball["speed_y"]
+
+        # Odbicie od paletki
+        if rect.colliderect(paddle) and current_ball["speed_y"] > 0:
+            COMBO = 0
+            dzwiek_odbicia.play()
+
+            offset = (rect.centerx - paddle.centerx) / (paddle.width / 2)
+            current_ball["speed_x"] = (2 * abs((rect.x + 75 - paddle.x + 75)/(paddle_width/2))) * abs( current_ball["speed_x"]+0.00001)/( current_ball["speed_x"]+0.00001)
+            current_ball["speed_y"] = -abs(current_ball["speed_y"])
+
+        # Odbicie od ścian
+        if rect.colliderect(wall_left):
+            current_ball["speed_x"] = abs(current_ball["speed_x"])
+            dzwiek_odbicia.play()
+
+        if rect.colliderect(wall_right):
+            current_ball["speed_x"] = -abs(current_ball["speed_x"])
+            dzwiek_odbicia.play()
+
+        if rect.colliderect(wall_up):
+            current_ball["speed_y"] = abs(current_ball["speed_y"])
+            dzwiek_odbicia.play()
+
+        # Piłka spadła — usuń ją
+        if rect.top > y:
+            balls.remove(current_ball)
+
+    # Życie tracimy dopiero po utracie wszystkich piłek
+    if not balls:
         LIFE -= 1
+        ball_paddle_start()
         running_game = False
 
-    #ball gameboard movement
-    ball.y += ballSpeed_y
-    ball.x += ballSpeed_x
-    if ball.colliderect(wall_left):
-        ballSpeed_x = abs(ballSpeed_x)
-        dzwiek_odbicia.play()
-    if ball.colliderect(wall_right):
-        ballSpeed_x = -abs(ballSpeed_x)
-        dzwiek_odbicia.play()
-    if ball.colliderect(wall_up):
-        ballSpeed_y = abs(ballSpeed_y)
-        dzwiek_odbicia.play()
-
     if (LIFE <= 0):
-        ballSpeed_y = 0
-        ballSpeed_x = 0
+        for current_ball in balls:
+            current_ball["speed_x"] = 0
+            current_ball["speed_y"] = 0
         ball_paddle_start()
         screen.blit(start_font.render("Game Over!", True, (255, 255, 255)), (x / 2 - 100, y / 2))
         screen.blit(start_font.render("Press any button to leave", True, (255, 255, 255)), (x / 2 - 230, y / 2 + 30))
