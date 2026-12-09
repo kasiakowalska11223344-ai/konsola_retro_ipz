@@ -2,8 +2,6 @@
 
 import math
 
-import pygame
-
 from board import grid_to_pixel
 from settings import (
     BOARD_COLUMNS,
@@ -13,10 +11,11 @@ from settings import (
     MAX_QUEUED_TURNS,
     MOVEMENT_SPEED,
     OPPOSITE_DIRECTIONS,
-    SNAKE_COLOR,
     TURN_GRACE_DISTANCE,
     WALL_GRACE_TIME,
 )
+
+from sprites import SnakeSprites
 
 
 class Snake:
@@ -24,6 +23,7 @@ class Snake:
 
     def __init__(self, sound_effects=None):
         self.sound_effects = sound_effects
+        self.sprites = SnakeSprites()
 
         # Logical tile positions, head first. Used for food and collisions.
         self.body = [
@@ -153,14 +153,21 @@ class Snake:
     def _start_late_turn(self, new_direction):
         """Rotate the head around the most recently reached tile center.
 
-        The neck/pivot stays at the tile center while the head follows a
-        quarter-circle to the new direction. The body follows the recorded
-        curve, avoiding a visible position snap.
+        The neck stays at the tile center while the head rotates around it.
+        The body follows the corrected path through the intersection, not
+        the temporary head overshoot or the rotation arc.
         """
         radius = self.movement_progress
+        pivot = tuple(map(float, grid_to_pixel(self.body[0])))
+
+        # Replace the temporary overshoot with a single head-to-neck link.
+        self._anchor_turn_trail(pivot, radius)
 
         if radius <= 0.5:
-            # The input arrived essentially at the intersection.
+            # Snap a sub-pixel turn to the exact intersection to avoid drift.
+            self.head_position = pivot
+            self.movement_progress = 0.0
+            self.trail.pop(0)
             self.direction = new_direction
             self.late_turn_used = True
             self._play_turn_sound()
@@ -174,7 +181,6 @@ class Snake:
         dot = old_dx * new_dx + old_dy * new_dy
         angle_delta = math.atan2(cross, dot)  # +/- 90 degrees
 
-        pivot = tuple(map(float, grid_to_pixel(self.body[0])))
         duration = abs(angle_delta) * radius / MOVEMENT_SPEED
 
         self.turn_arc = {
@@ -189,6 +195,30 @@ class Snake:
 
         self.late_turn_used = True
         self._play_turn_sound()
+
+    def _anchor_turn_trail(self, pivot, distance):
+        """Keep the old body trail behind the pivot, discarding overshoot.
+
+        Walk backwards by the distance travelled since the last tile center.
+        Insert the exact center even if a near-duplicate sample was skipped.
+        """
+        travelled = 0.0
+        behind = []
+        for index, (front, back) in enumerate(zip(self.trail, self.trail[1:])):
+            length = math.hypot(back[0] - front[0], back[1] - front[1])
+            if travelled + length >= distance - 1e-7:
+                behind = self.trail[index + 1:]
+                break
+            travelled += length
+
+        # Avoid a duplicate point when the pivot was recorded exactly.
+        if behind and math.hypot(behind[0][0] - pivot[0],
+                                 behind[0][1] - pivot[1]) < 0.02:
+            behind = behind[1:]
+
+        # The first point is replaced during the pivot; the neck and rest
+        # of the body stay in place until the head moves forward again.
+        self.trail = [self.head_position, pivot, *behind]
 
     def _is_heading_into_wall(self):
         """Check whether the head is at an edge tile and facing outwards."""
@@ -296,10 +326,18 @@ class Snake:
                     pivot_x + math.cos(angle) * radius,
                     pivot_y + math.sin(angle) * radius,
                 )
-                self._record_head_position()
+                # Update the rotating head-to-neck link instead of adding
+                # the quarter-circle to the permanent body trail.
+                self.trail[0] = self.head_position
 
                 if progress >= 1.0 - epsilon:
                     self.direction = arc["new_direction"]
+                    dx, dy = DIRECTIONS[self.direction]
+                    self.head_position = (
+                        pivot_x + dx * radius,
+                        pivot_y + dy * radius,
+                    )
+                    self.trail[0] = self.head_position
                     self.turn_arc = None
                 else:
                     # The arc is still in progress; wait for the next frame.
@@ -420,20 +458,11 @@ class Snake:
                     body_points.append(tail_point)
                 break
 
-        # A thick line plus round joins gives the snake a continuous shape.
-        if len(body_points) > 1:
-            pygame.draw.lines(
-                screen,
-                SNAKE_COLOR,
-                False,
-                [(round(x), round(y)) for x, y in body_points],
-                CELL_SIZE,
-            )
-
-        for x, y in body_points:
-            pygame.draw.circle(
-                screen,
-                SNAKE_COLOR,
-                (round(x), round(y)),
-                CELL_SIZE // 2,
-            )
+        # Render the supplied pixel art along the existing movement trail.
+        self.sprites.draw(
+            screen,
+            body_points,
+            len(self.body),
+            self.direction,
+            self.turn_arc,
+        )
