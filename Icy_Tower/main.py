@@ -2,11 +2,11 @@ import pygame
 import sys
 from settings import (
     GAME_WIDTH, GAME_HEIGHT, SIDEBAR_WIDTH, TOWER_WIDTH,
-    WALL_WIDTH, TOWER_LEFT, TOWER_RIGHT, FPS, HURRY_INTERVAL
+    WALL_WIDTH, TOWER_LEFT, TOWER_RIGHT, FPS, HURRY_INTERVAL, START_FLOOR
 )
 from entities import spawn_platform, get_theme
 # [TEXTURES] Odkomentuj poniższą linię po odkomentowaniu pliku textures.py:
-# from textures import draw_tiled_background, draw_tiled_walls
+from textures import draw_tiled_background, draw_tiled_walls
 from player import Player
 from ui import draw_sidebar, draw_game_over_modal
 from highscore import load_highscores, save_highscore
@@ -15,13 +15,18 @@ from arcade_api import ArcadeApiClient
 
 def reset_game():
     player = Player()
+    player.current_floor = START_FLOOR
+    player.highest_floor = START_FLOOR
+    player.jump_start_floor = START_FLOOR
+
     platforms = []
     particles = []
-    current_floor = 0
+    current_floor = START_FLOOR
     for i in range(10):
         platforms.append(spawn_platform(GAME_HEIGHT - 40 - i * 85, current_floor))
         current_floor += 1
     return player, platforms, particles, current_floor, False, 0, 1, 0
+
 
 
 def main():
@@ -46,20 +51,20 @@ def main():
 
     waiting_for_continue = False
     # [TEXTURES] Odkomentuj poniższą zmienną, żeby tło i ściany przewijały się płynnie z wieżą:
-    # total_scroll = 0.0
+    total_scroll = 0.0
 
     def try_start_round():
         """Pobiera 1 kredyt za 1 życie. Jeśli brak kredytów, prosi launcher o monetę."""
         nonlocal player, platforms, particles, current_floor, game_over
         nonlocal hurry_timer, speed_level, hurry_msg_timer, waiting_for_continue
         # [TEXTURES] Dodaj też do nonlocal:
-        # nonlocal total_scroll
+        nonlocal total_scroll
 
         if arcade_api.spend_credit(1):
             player, platforms, particles, current_floor, game_over, hurry_timer, speed_level, hurry_msg_timer = reset_game()
             waiting_for_continue = False
             # [TEXTURES] Reset przewijania tekstur przy nowej rundzie:
-            # total_scroll = 0.0
+            total_scroll = 0.0
         else:
             game_over = True
             if not waiting_for_continue:
@@ -156,7 +161,7 @@ def main():
                 for plat in platforms:
                     plat.rect.y += scroll
                 # [TEXTURES] Przesuwanie tekstur ścian i tła razem ze scrollem:
-                # total_scroll += scroll
+                total_scroll += scroll
 
             for part in particles:
                 part.update(scroll)
@@ -179,13 +184,13 @@ def main():
         game_surface.fill(current_theme["bg"])
 
         # [TEXTURES] Odkomentuj poniższy blok (i usuń/zakomentuj 2 linie pygame.draw.rect pod nim):
-        # draw_tiled_background(game_surface, player.highest_floor, scroll_offset=total_scroll, parallax=0.5)
-        # if not draw_tiled_walls(game_surface, player.highest_floor, scroll_offset=total_scroll):
-        #     pygame.draw.rect(game_surface, current_theme["wall"], (SIDEBAR_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
-        #     pygame.draw.rect(game_surface, current_theme["wall"], (GAME_WIDTH - WALL_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
+        draw_tiled_background(game_surface, player.highest_floor, scroll_offset=total_scroll, parallax=0.5)
+        if not draw_tiled_walls(game_surface, player.highest_floor, scroll_offset=total_scroll):
+            pygame.draw.rect(game_surface, current_theme["wall"], (SIDEBAR_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
+            pygame.draw.rect(game_surface, current_theme["wall"], (GAME_WIDTH - WALL_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
 
-        pygame.draw.rect(game_surface, current_theme["wall"], (SIDEBAR_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
-        pygame.draw.rect(game_surface, current_theme["wall"], (GAME_WIDTH - WALL_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
+        # pygame.draw.rect(game_surface, current_theme["wall"], (SIDEBAR_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
+        # pygame.draw.rect(game_surface, current_theme["wall"], (GAME_WIDTH - WALL_WIDTH, 0, WALL_WIDTH, GAME_HEIGHT))
 
         for plat in platforms:
             plat.draw(game_surface, font)
