@@ -70,7 +70,7 @@ def present_frame(screen):
     pygame.display.flip()
 
 
-def confirm_quit(screen, title_font, body_font, clock, life_at_risk=False):
+def confirm_quit(screen, title_font, body_font, clock):
     """Pause the current screen and ask for confirmation before exiting.
 
     Return True only for a confirmed exit or an operating-system close event.
@@ -83,7 +83,7 @@ def confirm_quit(screen, title_font, body_font, clock, life_at_risk=False):
         clock.tick(FPS)
         screen.blit(background, (0, 0))
         draw_quit_confirmation(
-            screen, selection, title_font, body_font, life_at_risk=life_at_risk
+            screen, selection, title_font, body_font
         )
         present_frame(screen)
 
@@ -212,20 +212,41 @@ def enter_initials(screen, entries, score, title_font, body_font, clock):
                 initials[selected_index] = ALPHABET[(current - 1) % len(ALPHABET)]
 
 
-def wait_for_quit(screen, entries, heading, title_font, body_font, clock):
-    """Keep the final leaderboard visible until the player quits."""
+def choose_next_round(screen, entries, heading, title_font, body_font, clock, arcade_api):
+    """Show final scores and offer another attempt only with a spare credit."""
+    credits = None
+    next_refresh = 0
+
     while True:
         clock.tick(FPS)
-        draw_leaderboard_result(screen, entries, heading, title_font, body_font)
+        now = pygame.time.get_ticks()
+        if now >= next_refresh:
+            try:
+                credits = arcade_api.get_credits()
+            except CreditApiError:
+                credits = None
+            # Refresh only on this static menu, not during gameplay.
+            next_refresh = pygame.time.get_ticks() + 1000
+
+        draw_leaderboard_result(
+            screen, entries, heading, title_font, body_font,
+            credits=credits, free_play=not arcade_api.enabled,
+        )
         present_frame(screen)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                return
-            if event.type == pygame.KEYDOWN and event.key in QUIT_KEYS:
-                if confirm_quit(screen, title_font, body_font, clock):
-                    return
-                break
+                return False
+            if event.type != pygame.KEYDOWN:
+                continue
+            # Red exits directly: the round is already over.
+            if event.key in QUIT_KEYS:
+                return False
+            if event.key == CONFIRM_KEY and (
+                    not arcade_api.enabled or (credits is not None and credits > 0)
+            ):
+                # The next round still requires an authoritative successful POST.
+                return True
 
 
 def run_round(screen, clock, sound_effects, score_font, title_font, body_font):
@@ -254,7 +275,7 @@ def run_round(screen, clock, sound_effects, score_font, title_font, body_font):
                 # BUTTON_1_2 (RETURN) or ESC opens the quit dialog.
                 if event.key in QUIT_KEYS:
                     if confirm_quit(
-                            screen, title_font, body_font, clock, life_at_risk=True
+                            screen, title_font, body_font, clock
                     ):
                         return score, None, True
                     dialog_opened = True
@@ -326,31 +347,31 @@ def main():
     running = True
 
     try:
-        # Buy exactly one attempt at launch, even before the first movement.
-        # Death and quitting both end that attempt; neither sends another POST.
-        try:
-            authorized = arcade_api.start_session()
-        except CreditApiError as error:
-            print(f"Arcade credit error: {error}")
-            wait_for_credit_notice(
-                screen, title_font, body_font, clock,
-                "CREDIT API ERROR", "PAYMENT NOT VERIFIED. CHECK WITH OPERATOR."
-            )
-            return
-
-        if not authorized:
-            wait_for_credit_notice(
-                screen, title_font, body_font, clock,
-                "CREDIT NOT AVAILABLE", "INSERT A TOKEN AT THE LAUNCHER."
-            )
-            return
-
-        # Run one round. After the leaderboard, the only available action
-        # is quitting back to the arcade launcher.
+        # Each iteration purchases one attempt before gameplay starts.
+        # Death and quitting do not send a second debit.
         while running:
+            try:
+                authorized = arcade_api.start_session()
+            except CreditApiError as error:
+                print(f"Arcade credit error: {error}")
+                wait_for_credit_notice(
+                    screen, title_font, body_font, clock,
+                    "CREDIT API ERROR", "PAYMENT NOT VERIFIED. CHECK WITH OPERATOR."
+                )
+                return
+
+            if not authorized:
+                wait_for_credit_notice(
+                    screen, title_font, body_font, clock,
+                    "CREDIT NOT AVAILABLE", "INSERT A TOKEN AT THE LAUNCHER."
+                )
+                return
+
             score, end_message, quit_requested = run_round(
                 screen, clock, sound_effects, score_font, title_font, body_font
             )
+
+            arcade_api.finish_round()
 
             if quit_requested:
                 break
@@ -405,11 +426,11 @@ def main():
                 else:
                     heading = "SCORE DID NOT QUALIFY"
 
-            # Keep the final leaderboard on screen. The player can only quit.
-            wait_for_quit(
-                screen, entries, heading, title_font, body_font, clock
+            # Saving or declining does not spend any credits. A deliberate blue
+            # button press on the final screen can start a separately paid round.
+            running = choose_next_round(
+                screen, entries, heading, title_font, body_font, clock, arcade_api
             )
-            running = False
 
     finally:
         pygame.mouse.set_visible(True)

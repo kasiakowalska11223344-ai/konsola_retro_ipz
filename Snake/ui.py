@@ -64,7 +64,8 @@ def draw_save_prompt(screen, entries, score, selection, qualifies, title_font, b
     no_surface = body_font.render("NO", True, no_color)
     screen.blit(yes_surface, yes_surface.get_rect(center=(center_x - gap, 620)))
     screen.blit(no_surface, no_surface.get_rect(center=(center_x + gap, 620)))
-    _draw_centered(screen, "LEFT/RIGHT: CHOOSE   SPACE: CONFIRM", body_font, MUTED, 675)
+    _draw_centered(screen, "LEFT/RIGHT: CHOOSE   BLUE BUTTON: CONFIRM", body_font, MUTED, 655)
+    _draw_centered(screen, "RED BUTTON: QUIT", body_font, MUTED, 690)
 
 
 def draw_initials_entry(screen, entries, score, initials, selected_index, title_font, body_font):
@@ -85,18 +86,39 @@ def draw_initials_entry(screen, entries, score, initials, selected_index, title_
         screen.blit(surface, surface.get_rect(center=(x, 590)))
 
     _draw_centered(screen, "UP/DOWN: LETTER   LEFT/RIGHT: SLOT", body_font, MUTED, 640)
-    _draw_centered(screen, "SPACE: SAVE   RETURN: QUIT", body_font, MUTED, 680)
+    _draw_centered(screen, "BLUE BUTTON: SAVE   RED BUTTON: QUIT", body_font, MUTED, 680)
 
 
-def draw_leaderboard_result(screen, entries, heading, title_font, body_font):
-    """Draw the updated leaderboard after saving or declining a score."""
+def draw_leaderboard_result(
+        screen, entries, heading, title_font, body_font, credits=None, free_play=False
+):
+    """Draw final scores with the available replay and exit actions."""
     screen.fill(BLACK)
     _draw_centered(screen, heading, title_font, ACCENT, 65)
     draw_leaderboard_rows(screen, entries, body_font, top=145)
-    _draw_centered(screen, "BUTTON 1_2 / RETURN: QUIT", body_font, WHITE, 650)
+
+    if free_play:
+        balance = "FREE PLAY"
+    elif credits is None:
+        balance = "CREDIT BALANCE UNAVAILABLE"
+    else:
+        balance = f"CREDITS LEFT: {credits}"
+    _draw_centered(screen, balance, body_font, WHITE, 515)
+
+    if free_play or (credits is not None and credits > 0):
+        label = "BLUE BUTTON: PLAY AGAIN"
+        if not free_play:
+            label += " (1 CREDIT)"
+        _draw_centered(screen, label, body_font, ACCENT, 580)
+    elif credits == 0:
+        _draw_centered(screen, "NO CREDITS LEFT", body_font, MUTED, 580)
+    else:
+        _draw_centered(screen, "PLAY AGAIN UNAVAILABLE", body_font, MUTED, 580)
+
+    _draw_centered(screen, "RED BUTTON: QUIT", body_font, WHITE, 650)
 
 
-def draw_quit_confirmation(screen, selection, title_font, body_font, life_at_risk=False):
+def draw_quit_confirmation(screen, selection, title_font, body_font):
     """Draw a modal quit prompt over the frozen logical game canvas."""
     # Dim the current screen without changing its layout or resolution.
     overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
@@ -115,11 +137,6 @@ def draw_quit_confirmation(screen, selection, title_font, body_font, life_at_ris
         screen, "RETURN TO THE ARCADE LAUNCHER?", body_font, WHITE, center_y - 70
     )
 
-    if life_at_risk:
-        _draw_centered(
-            screen, "QUITTING WILL COST YOUR LIFE!", body_font, RED, center_y - 35
-        )
-
     # Use the same selection color and arcade font as the leaderboard.
     for choice, offset in (("YES", -110), ("NO", 110)):
         selected = choice == selection
@@ -128,9 +145,9 @@ def draw_quit_confirmation(screen, selection, title_font, body_font, life_at_ris
         screen.blit(surface, surface.get_rect(center=(center_x + offset, center_y + 8)))
 
     _draw_centered(
-        screen, "LEFT/RIGHT: CHOOSE   SPACE: CONFIRM", body_font, WHITE, center_y + 57
+        screen, "LEFT/RIGHT: CHOOSE   BLUE BUTTON: CONFIRM", body_font, WHITE, center_y + 57
     )
-    _draw_centered(screen, "RETURN / ESC: CANCEL", body_font, MUTED, center_y + 90)
+    _draw_centered(screen, "RED BUTTON: CANCEL", body_font, MUTED, center_y + 90)
 
 
 def draw_credit_notice(screen, heading, detail, title_font, body_font):
@@ -140,5 +157,5 @@ def draw_credit_notice(screen, heading, detail, title_font, body_font):
     _draw_centered(screen, heading, title_font, ACCENT, center_y - 65)
     _draw_centered(screen, detail, body_font, WHITE, center_y)
     _draw_centered(
-        screen, "SPACE / RETURN: BACK TO LAUNCHER", body_font, MUTED, center_y + 65
+        screen, "BLUE OR RED BUTTON: BACK TO LAUNCHER", body_font, MUTED, center_y + 65
     )
