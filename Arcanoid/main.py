@@ -250,6 +250,8 @@ wider_paddle_enabled = False
 def wider_paddle_powerup():
     start_powerup = time.time()
     paddle.width += 100
+    if(paddle.centerx + 50 > 1155 ):
+        paddle.x = 1030
     return start_powerup, True
 def wider_paddle_stop():
     paddle.width -= 100
@@ -301,8 +303,6 @@ def start_session_with_credit():
         request_launcher_continue()
 
 arcade_api = ArcadeApiClient()
-print("Arcade mode:", arcade_api.enabled)
-print("API URL:", arcade_api.base_url)
 while running:
     if waiting_for_credit and arcade_api.consume_continue_granted():
         continue_requested = False
