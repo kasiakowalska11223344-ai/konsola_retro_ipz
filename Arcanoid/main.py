@@ -164,6 +164,9 @@ brick_width = 100
 brick_height = 30
 brick_padding = 10 #łącznie 90
 
+#rgb brick
+start_rgb_brick = 0
+
 ball_radius = 20
 paddle = pygame.Rect(x/2 - 75, y - 30, paddle_width, paddle_height)
 #ball = pygame.Rect(x/2 - ball_radius/2, y - 30 -ball_radius,ball_radius, ball_radius)
@@ -186,19 +189,22 @@ notofication = pygame.mixer.Sound("notification.wav")
 
 def generate_bricks():
     iterator = 0
+    iterator_powerups = 0
     _bricks = []
     _bricks_lvl_matrix = []
     _brick_hit_counter = []
+    _bricks_with_powerup = []
     for i in range(7):
         brick_layer = [pygame.Rect(first_brick_x + j * (brick_width + brick_padding),
                                    first_brick_y + i * (brick_height + brick_padding),
                                    brick_width, brick_height) for j in range(10)]
         bricks_lvl_matrix_layer = [1 for _ in range(10)]
         brick_hit_counter_layer = [0 for _ in range(10)]
+        bricks_with_powerup_layer = [0 for _ in range(10)]
         _bricks.append(brick_layer)
         _bricks_lvl_matrix.append(bricks_lvl_matrix_layer)
         _brick_hit_counter.append(brick_hit_counter_layer)
-
+        _bricks_with_powerup.append(bricks_with_powerup_layer)
 
     while iterator < LEVEL * 10:
         if (LEVEL >= 63):
@@ -212,9 +218,18 @@ def generate_bricks():
         if _bricks_lvl_matrix[k][l] < 10:
             _bricks_lvl_matrix[k][l] += 1
             iterator += 1
-    return _bricks, _bricks_lvl_matrix, _brick_hit_counter
 
-bricks, bricks_lvl_matrix, brick_hit_counter = generate_bricks()
+    while iterator_powerups < 10:
+        k = random.randint(0, 6)
+        l = random.randint(0, 9)
+        if _bricks_with_powerup[k][l] == 0:
+            select_powerup = random.randint(1, 3)
+            _bricks_with_powerup[k][l] = select_powerup
+            iterator_powerups += 1
+
+    return _bricks, _bricks_lvl_matrix, _brick_hit_counter, _bricks_with_powerup
+
+bricks, bricks_lvl_matrix, brick_hit_counter, bricks_with_powerup = generate_bricks()
 
 def ball_brick_side_collision(ball, brick, _ballSpeed_x, _ballSpeed_y):
     overlap_left = ball.right - brick.left
@@ -255,6 +270,21 @@ def wider_paddle_powerup():
     return start_powerup, True
 def wider_paddle_stop():
     paddle.width -= 100
+    return False
+
+get_some_rest_enabled = False
+def get_some_rest():
+    start_powerup = time.time()
+    paddle.width = 1280
+    paddle.x = 0
+    return start_powerup, True
+
+def done_resting():
+    paddle.width = 150
+    for ball in balls:
+        if ball:
+            paddle.x = balls[0]["rect"].centerx + paddle.width / 2
+            break
     return False
 
 more_balls = False
@@ -325,9 +355,21 @@ while running:
         for j in range(len(bricks[i])):
             if bricks[i][j]:
                 if (brick_hit_counter[i][j] <= 0):
-                    screen.blit(bricks_no_damaged[bricks_lvl_matrix[i][j] - 1], bricks[i][j])
+                    if(bricks_with_powerup[i][j]==0):
+                        screen.blit(bricks_no_damaged[bricks_lvl_matrix[i][j] - 1], bricks[i][j])
+                    else:
+                        if time.time()-start_rgb_brick >= 0.4:
+                            start_rgb_brick = time.time()
+                            random_brick_color = random.randint(0,9)
+                        screen.blit(bricks_no_damaged[random_brick_color], bricks[i][j])
                 else:
-                    screen.blit(bricks_damaged[bricks_lvl_matrix[i][j] - 1], bricks[i][j])
+                    if (bricks_with_powerup[i][j] == 0):
+                        screen.blit(bricks_damaged[bricks_lvl_matrix[i][j] - 1], bricks[i][j])
+                    else:
+                        if time.time()-start_rgb_brick >= 0.4:
+                            start_rgb_brick = time.time()
+                            random_brick_color = random.randint(0,9)
+                        screen.blit(bricks_damaged[random_brick_color], bricks[i][j])
 
     for ball in balls:
         rect = ball["rect"]
@@ -335,10 +377,6 @@ while running:
             for j in range(len(bricks[i])):
                     #pygame.draw.rect(screen,colors[i] if bricks_lvl_matrix[i][j] <= 1 else "yellow", bricks[i][j])
                 if bricks[i][j] and rect.colliderect(bricks[i][j]):
-                    if (paddle.width <= 150 and (random.randint(0,100)<=5)):
-                        wider_paddle_timer, wider_paddle_enabled = wider_paddle_powerup()
-                    if (random.randint(0,100)<=7):
-                        more_balls_powerup(ball)
                     COMBO += 1
                     dzwiek_odbicia.play()
                     ball["speed_x"], ball["speed_y"] = ball_brick_side_collision(
@@ -346,6 +384,16 @@ while running:
                     )
                     brick_hit_counter[i][j] += 1
                     if(bricks_lvl_matrix[i][j] == brick_hit_counter[i][j]):
+                        if (bricks_with_powerup[i][j] == 1 or random.randint(0, 100) == 50):
+                            if(paddle.width <= 150):
+                                wider_paddle_timer, wider_paddle_enabled = wider_paddle_powerup()
+                            else:
+                                bricks_with_powerup[i][j] += 1
+                        elif (bricks_with_powerup[i][j] == 2 or random.randint(0, 100) == 50):
+                            more_balls_powerup(ball)
+                        elif (bricks_with_powerup[i][j] == 3 or random.randint(0, 100) == 50):
+                            wider_paddle_enabled = wider_paddle_stop()
+                            rest_timer, get_some_rest_enabled = get_some_rest()
                         SCORE += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
                         LIFE_UP_COUNTER += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
                         bricks[i][j] = None
@@ -367,9 +415,9 @@ while running:
         screen.blit(lives, (1150, 5))
         screen.blit(obraz, (1240, 4))
 
-    if (LIFE_UP_COUNTER >= 10000):
-        LIFE += int(LIFE_UP_COUNTER/10000)
-        LIFE_UP_COUNTER -= 10000
+    if (LIFE_UP_COUNTER >= 50000):
+        LIFE += int(LIFE_UP_COUNTER/50000)
+        LIFE_UP_COUNTER -= 50000
 
     text_combo = score_font.render(f"COMBO x{COMBO} ", True, (255, 255, 255))
     if (COMBO>1):
@@ -397,7 +445,7 @@ while running:
             current_ball["speed_y"] = 0
         ball_paddle_start()
         running_game = False
-        bricks, bricks_lvl_matrix, brick_hit_counter = generate_bricks()
+        bricks, bricks_lvl_matrix, brick_hit_counter, bricks_with_powerup = generate_bricks()
 
     ## SCREEN MANAGEMENT
     if keys[pygame.K_RETURN]:
@@ -411,12 +459,21 @@ while running:
     ## PADDLE MOVEMENT
     if running_game:
         if keys[pygame.K_a]:
-            #player_pos.x -= 300 * dt
             if paddle.x > 10:
                 paddle.x -= 500 * dt
         if keys[pygame.K_d]:
             if paddle.x < x-paddle.width-10:
                 paddle.x += 500 * dt
+    else:
+        for ball in balls:
+            if keys[pygame.K_a]:
+                if paddle.x > 10:
+                    paddle.x -= 500 * dt
+                    ball["rect"].centerx = paddle.centerx
+            if keys[pygame.K_d]:
+                if paddle.x < x - paddle.width - 10:
+                    paddle.x += 500 * dt
+                    ball["rect"].centerx = paddle.centerx
 
     ## BALL MOVEMENT
     if keys[pygame.K_SPACE] and not exit_game:
@@ -442,7 +499,7 @@ while running:
             dzwiek_odbicia.play()
 
             offset = (rect.centerx - paddle.centerx) / (paddle.width / 2)
-            current_ball["speed_x"] = (2 * abs((rect.x + 75 - paddle.x + 75)/(paddle_width/2))) * abs( current_ball["speed_x"]+0.00001)/( current_ball["speed_x"]+0.00001)
+            current_ball["speed_x"] = ((2 * abs((rect.x + (paddle.width/2) - paddle.x + (paddle.width/2))/(paddle.width/2))) * abs( current_ball["speed_x"]+0.00001)/( current_ball["speed_x"]+0.00001))
             current_ball["speed_y"] = -abs(current_ball["speed_y"])
 
         # Odbicie od ścian
@@ -488,6 +545,13 @@ while running:
         wider_paddle_notification = start_font.render(f"Wider paddle {10 - round(stop_powerup - wider_paddle_timer)}", True, (255, 255, 255))
         screen.blit(wider_paddle_notification, (40, 500))
 
+    if(get_some_rest_enabled):
+        stop_rest = time.time()
+        if stop_rest - rest_timer >= 10:
+            get_some_rest_enabled = done_resting()
+        wider_paddle_notification = start_font.render(f"Get some rest ;) {10 - round(stop_rest - rest_timer)}",
+                                                      True, (255, 255, 255))
+        screen.blit(wider_paddle_notification, (40, 500))
     pygame.display.flip()
     dt = clock.tick(60) / 1000
 
