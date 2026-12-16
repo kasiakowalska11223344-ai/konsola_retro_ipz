@@ -8,7 +8,6 @@ import pygame
 # Configuration
 # ------------------------------------------------------------
 pygame.init()
-pygame.joystick.init()
 
 # Use the desktop resolution and run in fullscreen.
 display_info = pygame.display.Info()
@@ -18,16 +17,6 @@ BOARD_SIZE = min(WINDOW_WIDTH - 80, WINDOW_HEIGHT - 130)
 BOARD_X = (WINDOW_WIDTH - BOARD_SIZE) // 2
 BOARD_Y = (WINDOW_HEIGHT - BOARD_SIZE) // 2
 FPS = 60
-
-# Arcade controller mapping:
-# Buttons 0-3 move the player; the analog stick aims; button 4 shoots.
-# Keyboard fallback remains WASD/arrows + SPACE.
-CONTROLLER_MOVE_UP = 0
-CONTROLLER_MOVE_DOWN = 1
-CONTROLLER_MOVE_LEFT = 2
-CONTROLLER_MOVE_RIGHT = 3
-CONTROLLER_SHOOT = 4
-AIM_DEADZONE = 0.22
 
 PLAYER_SPEED = 150.0  # 25% slower than the original speed
 SIZE_SCALE = 1.25  # Reduced by 0.25 from the previous version
@@ -94,56 +83,36 @@ class Player:
         self.aim_direction = pygame.Vector2(1, 0)
         self.facing_right = True
 
-    def update(self, dt, keys, bullets, controller=None):
+    def update(self, dt, keys, bullets):
         movement = pygame.Vector2(0, 0)
-        shooting = False
 
-        if controller is not None:
-            # Physical buttons move the character independently of aiming.
-            if controller.get_button(CONTROLLER_MOVE_UP):
-                movement.y -= 1
-            if controller.get_button(CONTROLLER_MOVE_DOWN):
-                movement.y += 1
-            if controller.get_button(CONTROLLER_MOVE_LEFT):
-                movement.x -= 1
-            if controller.get_button(CONTROLLER_MOVE_RIGHT):
-                movement.x += 1
-
-            # Analog joystick aims in 360 degrees. A deadzone prevents drift.
-            aim = pygame.Vector2(controller.get_axis(0), controller.get_axis(1))
-            if aim.length_squared() >= AIM_DEADZONE * AIM_DEADZONE:
-                self.aim_direction = aim.normalize()
-
-            # Hold the fifth physical button to shoot continuously.
-            shooting = controller.get_button(CONTROLLER_SHOOT)
-        else:
-            # Keyboard fallback for desktop testing.
-            if keys[pygame.K_w] or keys[pygame.K_UP]:
-                movement.y -= 1
-            if keys[pygame.K_s] or keys[pygame.K_DOWN]:
-                movement.y += 1
-            if keys[pygame.K_a] or keys[pygame.K_LEFT]:
-                movement.x -= 1
-            if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
-                movement.x += 1
-            shooting = keys[pygame.K_SPACE]
-
-            # On keyboard, movement direction also sets the firing direction.
-            if movement.length_squared() > 0:
-                self.aim_direction = movement.normalize()
+        if keys[pygame.K_w] or keys[pygame.K_UP]:
+            movement.y -= 1
+        if keys[pygame.K_s] or keys[pygame.K_DOWN]:
+            movement.y += 1
+        if keys[pygame.K_a] or keys[pygame.K_LEFT]:
+            movement.x -= 1
+        if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
+            movement.x += 1
 
         if movement.length_squared() > 0:
+            # Remember the latest movement direction for aiming and shooting.
+            self.aim_direction = movement.normalize()
+
+            # The character sprite supports horizontal flipping.
+            if movement.x < 0:
+                self.facing_right = False
+            elif movement.x > 0:
+                self.facing_right = True
+
             movement = movement.normalize() * self.speed * dt
             move_entity_with_walls(self, movement)
-
-        # Character sprite faces horizontally toward the aiming direction.
-        if abs(self.aim_direction.x) > 0.08:
-            self.facing_right = self.aim_direction.x > 0
 
         self.shoot_timer = max(0.0, self.shoot_timer - dt)
         self.invulnerability_timer = max(0.0, self.invulnerability_timer - dt)
 
-        if shooting and self.shoot_timer <= 0:
+        # Hold SPACE to fire continuously in the character's last movement direction.
+        if keys[pygame.K_SPACE] and self.shoot_timer <= 0:
             bullet_position = self.position + self.aim_direction * (
                 self.radius + int(8 * SIZE_SCALE)
             )
@@ -482,22 +451,39 @@ def reset_game():
     return Player(), [], [], 0, 0.0, 15.0, False
 
 
+def draw_start_menu(surface):
+    surface.fill((145, 28, 38))
+    # Subtle darker bands give the flat red background a little depth.
+    pygame.draw.rect(surface, (125, 22, 32), (0, 0, WINDOW_WIDTH, 150))
+    pygame.draw.rect(surface, (125, 22, 32), (0, WINDOW_HEIGHT - 150, WINDOW_WIDTH, 150))
+
+    title = large_font.render("PRAIRIE SHOOTER", True, (255, 226, 190))
+    title_rect = title.get_rect(center=(WINDOW_WIDTH // 2, 260))
+    surface.blit(title, title_rect)
+
+    play_rect = pygame.Rect(WINDOW_WIDTH // 2 - 130, 410, 260, 70)
+    exit_rect = pygame.Rect(WINDOW_WIDTH // 2 - 130, 510, 260, 70)
+    mouse_pos = pygame.mouse.get_pos()
+
+    for rect, label in ((play_rect, "PLAY"), (exit_rect, "EXIT")):
+        hovered = rect.collidepoint(mouse_pos)
+        fill = (245, 194, 112) if hovered else (225, 160, 86)
+        pygame.draw.rect(surface, (65, 28, 28), rect.inflate(8, 8), border_radius=10)
+        pygame.draw.rect(surface, fill, rect, border_radius=8)
+        pygame.draw.rect(surface, (255, 225, 180), rect, 3, border_radius=8)
+        text = large_font.render(label, True, (80, 35, 30))
+        surface.blit(text, text.get_rect(center=rect.center))
+
+    pygame.display.flip()
+    return play_rect, exit_rect
+
+
 def main():
     global arena_walls, obstacles, obstacle_sprites, wave_number
     global enemies_to_spawn, enemy_spawn_timer, wave_intermission_timer, initial_wave_timer
     arena_walls, obstacles, obstacle_sprites = build_walls_and_obstacles()
     player, bullets, enemies, score, spawn_timer, spawn_interval, game_over = reset_game()
-
-    controller = None
-    if pygame.joystick.get_count() > 0:
-        controller = pygame.joystick.Joystick(0)
-        controller.init()
-        print(f"Controller connected: {controller.get_name()}")
-        print("Buttons 0-3 move; joystick axes 0/1 aim; button 4 shoots.")
-        print("Button 5 is unused.")
-    else:
-        print("No controller detected: use WASD/arrows to move and SPACE to shoot.")
-    state = "game"
+    state = "menu"
     running = True
 
     while running:
@@ -507,14 +493,27 @@ def main():
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            elif event.type == pygame.KEYDOWN:
+            elif state == "menu" and event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                play_rect, exit_rect = draw_start_menu(screen)
+                if play_rect.collidepoint(event.pos):
+                    player, bullets, enemies, score, spawn_timer, spawn_interval, game_over = reset_game()
+                    state = "game"
+                elif exit_rect.collidepoint(event.pos):
+                    running = False
+            elif state == "menu" and event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                running = False
+            elif state == "game" and event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 elif event.key == pygame.K_r and game_over:
                     player, bullets, enemies, score, spawn_timer, spawn_interval, game_over = reset_game()
 
+        if state == "menu":
+            draw_start_menu(screen)
+            continue
+
         if not game_over:
-            player.update(dt, keys, bullets, controller)
+            player.update(dt, keys, bullets)
 
             # Spawn enemies gradually. Wave 1 has 10 enemies;
             # every following wave contains 5 more than the previous one.
