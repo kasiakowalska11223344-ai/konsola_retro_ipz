@@ -1,0 +1,63 @@
+{
+    "gameName": "PIF PAF",
+    "GameInfo": {
+        "gameTileImg": "assets/cowgirl.png",
+        "gameDashboardImg": "assets/sand.webp",
+        "gameDescription": "Survive waves of enemies in a desert arena. Aim with the mouse, shoot approaching enemies, avoid obstacles, and try to achieve the highest score.",
+        "gameTextDecorationStyle": ""
+    },
+    "GameSettings": {
+        "exe": "prairie_shooter.py",
+        "launcher": "python",
+        "creditMode": "arcade",
+        "disableSound": "",
+        "disableLights": "",
+        "KeyConfig": [
+            {
+                "key": "JOY_UP",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "w"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_DOWN",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "s"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_LEFT",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "a"
+                    }
+                ]
+            },
+            {
+                "key": "JOY_RIGHT",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "d"
+                    }
+                ]
+            },
+            {
+                "key": "BUTTON_1_1",
+                "profiles": [
+                    {
+                        "name": "default",
+                        "trigger": "mouse1"
+                    }
+                ]
+            }
+        ]
+    }
+}
