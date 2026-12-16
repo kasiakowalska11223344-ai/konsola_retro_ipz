@@ -1,8 +1,8 @@
 {
     "gameName": "PIF PAF",
     "GameInfo": {
-        "gameTileImg": "assets/cowgirl.png",
-        "gameDashboardImg": "assets/sand.webp",
+        "gameTileImg": "imgs/PIF PAF - ICON.png",
+        "gameDashboardImg": "imgs/PIF PAF.png",
         "gameDescription": "Survive waves of enemies in a desert arena. Aim with the mouse, shoot approaching enemies, avoid obstacles, and try to achieve the highest score.",
         "gameTextDecorationStyle": ""
     },
@@ -18,7 +18,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "button_0"
+                        "trigger": "w"
                     }
                 ]
             },
@@ -27,7 +27,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "button_1"
+                        "trigger": "s"
                     }
                 ]
             },
@@ -36,7 +36,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "button_2"
+                        "trigger": "a"
                     }
                 ]
             },
@@ -45,7 +45,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "button_3"
+                        "trigger": "d"
                     }
                 ]
             },
@@ -58,14 +58,6 @@
                     }
                 ]
             }
-        ],
-        "JoystickConfig": {
-            "aimX": "axis_0",
-            "aimY": "axis_1",
-            "deadzone": 0.22
-        },
-        "UnusedButtons": [
-            "button_5"
         ]
     }
 }
