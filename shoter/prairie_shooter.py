@@ -8,6 +8,7 @@ import pygame
 # Configuration
 # ------------------------------------------------------------
 pygame.init()
+pygame.joystick.init()
 
 # Use the desktop resolution and run in fullscreen.
 display_info = pygame.display.Info()
@@ -17,6 +18,16 @@ BOARD_SIZE = min(WINDOW_WIDTH - 80, WINDOW_HEIGHT - 130)
 BOARD_X = (WINDOW_WIDTH - BOARD_SIZE) // 2
 BOARD_Y = (WINDOW_HEIGHT - BOARD_SIZE) // 2
 FPS = 60
+
+# Arcade controller mapping:
+# Buttons 0-3 move the player; the analog stick aims; button 4 shoots.
+# Keyboard fallback remains WASD/arrows + SPACE.
+CONTROLLER_MOVE_UP = 0
+CONTROLLER_MOVE_DOWN = 1
+CONTROLLER_MOVE_LEFT = 2
+CONTROLLER_MOVE_RIGHT = 3
+CONTROLLER_SHOOT = 4
+AIM_DEADZONE = 0.22
 
 PLAYER_SPEED = 150.0  # 25% slower than the original speed
 SIZE_SCALE = 1.25  # Reduced by 0.25 from the previous version
@@ -71,16 +82,6 @@ CACTUS_SPRITES = [
     load_sprite("cactus-flower.png", (int(48 * SIZE_SCALE), int(48 * SIZE_SCALE))),
 ]
 
-# Tiled sand floor texture. Put sand.webp in the assets folder.
-SAND_TILE_SIZE = (156, 108)
-SAND_TEXTURE = None
-try:
-    sand_path = ASSET_DIR / "sand.webp"
-    SAND_TEXTURE = pygame.image.load(str(sand_path)).convert()
-    SAND_TEXTURE = pygame.transform.smoothscale(SAND_TEXTURE, SAND_TILE_SIZE)
-except (pygame.error, FileNotFoundError):
-    print(f"Warning: could not load sand texture: {ASSET_DIR / 'sand.webp'}")
-
 
 class Player:
     def __init__(self):
@@ -93,36 +94,59 @@ class Player:
         self.aim_direction = pygame.Vector2(1, 0)
         self.facing_right = True
 
-    def update(self, dt, keys, mouse_position, bullets):
+    def update(self, dt, keys, bullets, controller=None):
         movement = pygame.Vector2(0, 0)
+        shooting = False
 
-        if keys[pygame.K_w] or keys[pygame.K_UP]:
-            movement.y -= 1
-        if keys[pygame.K_s] or keys[pygame.K_DOWN]:
-            movement.y += 1
-        if keys[pygame.K_a] or keys[pygame.K_LEFT]:
-            movement.x -= 1
-        if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
-            movement.x += 1
+        if controller is not None:
+            # Physical buttons move the character independently of aiming.
+            if controller.get_button(CONTROLLER_MOVE_UP):
+                movement.y -= 1
+            if controller.get_button(CONTROLLER_MOVE_DOWN):
+                movement.y += 1
+            if controller.get_button(CONTROLLER_MOVE_LEFT):
+                movement.x -= 1
+            if controller.get_button(CONTROLLER_MOVE_RIGHT):
+                movement.x += 1
+
+            # Analog joystick aims in 360 degrees. A deadzone prevents drift.
+            aim = pygame.Vector2(controller.get_axis(0), controller.get_axis(1))
+            if aim.length_squared() >= AIM_DEADZONE * AIM_DEADZONE:
+                self.aim_direction = aim.normalize()
+
+            # Hold the fifth physical button to shoot continuously.
+            shooting = controller.get_button(CONTROLLER_SHOOT)
+        else:
+            # Keyboard fallback for desktop testing.
+            if keys[pygame.K_w] or keys[pygame.K_UP]:
+                movement.y -= 1
+            if keys[pygame.K_s] or keys[pygame.K_DOWN]:
+                movement.y += 1
+            if keys[pygame.K_a] or keys[pygame.K_LEFT]:
+                movement.x -= 1
+            if keys[pygame.K_d] or keys[pygame.K_RIGHT]:
+                movement.x += 1
+            shooting = keys[pygame.K_SPACE]
+
+            # On keyboard, movement direction also sets the firing direction.
+            if movement.length_squared() > 0:
+                self.aim_direction = movement.normalize()
 
         if movement.length_squared() > 0:
-            if movement.x < 0:
-                self.facing_right = False
-            elif movement.x > 0:
-                self.facing_right = True
             movement = movement.normalize() * self.speed * dt
             move_entity_with_walls(self, movement)
 
-        aim = pygame.Vector2(mouse_position) - self.position
-        if aim.length_squared() > 0:
-            self.aim_direction = aim.normalize()
+        # Character sprite faces horizontally toward the aiming direction.
+        if abs(self.aim_direction.x) > 0.08:
+            self.facing_right = self.aim_direction.x > 0
 
         self.shoot_timer = max(0.0, self.shoot_timer - dt)
         self.invulnerability_timer = max(0.0, self.invulnerability_timer - dt)
 
-        mouse_buttons = pygame.mouse.get_pressed()
-        if mouse_buttons[0] and self.shoot_timer <= 0:
-            bullet_position = self.position + self.aim_direction * (self.radius + int(8 * SIZE_SCALE))
+        if shooting and self.shoot_timer <= 0:
+            bullet_position = self.position + self.aim_direction * (
+                self.radius + int(8 * SIZE_SCALE)
+            )
             bullet_velocity = self.aim_direction * BULLET_SPEED
             bullets.append(Bullet(bullet_position, bullet_velocity))
             self.shoot_timer = SHOOT_COOLDOWN
@@ -249,8 +273,8 @@ WALL_THICKNESS = int(14 * SIZE_SCALE)
 GATE_WIDTH = int(110 * SIZE_SCALE)
 CENTER_SIZE = int(170 * SIZE_SCALE)
 CENTER_GATE_WIDTH = int(58 * SIZE_SCALE)
-WALL_COLOR = (137, 83, 43)
-WALL_EDGE_COLOR = (73, 42, 25)
+WALL_COLOR = (105, 91, 72)
+WALL_EDGE_COLOR = (55, 48, 42)
 OBSTACLE_COLOR = (76, 91, 76)
 
 
@@ -369,17 +393,7 @@ def spawn_enemy():
 
 
 def draw_arena(surface):
-    if SAND_TEXTURE:
-        previous_clip = surface.get_clip()
-        surface.set_clip(board_rect)
-        tile_width, tile_height = SAND_TILE_SIZE
-        for tile_y in range(board_rect.top, board_rect.bottom, tile_height):
-            for tile_x in range(board_rect.left, board_rect.right, tile_width):
-                surface.blit(SAND_TEXTURE, (tile_x, tile_y))
-        surface.set_clip(previous_clip)
-    else:
-        pygame.draw.rect(surface, (177, 145, 75), board_rect)
-
+    pygame.draw.rect(surface, BOARD_COLOR, board_rect)
     for rect in arena_walls:
         pygame.draw.rect(surface, WALL_EDGE_COLOR, rect.inflate(3, 3))
         pygame.draw.rect(surface, WALL_COLOR, rect)
@@ -473,12 +487,21 @@ def main():
     global enemies_to_spawn, enemy_spawn_timer, wave_intermission_timer, initial_wave_timer
     arena_walls, obstacles, obstacle_sprites = build_walls_and_obstacles()
     player, bullets, enemies, score, spawn_timer, spawn_interval, game_over = reset_game()
+
+    controller = None
+    if pygame.joystick.get_count() > 0:
+        controller = pygame.joystick.Joystick(0)
+        controller.init()
+        print(f"Controller connected: {controller.get_name()}")
+        print("Buttons 0-3 move; joystick axes 0/1 aim; button 4 shoots.")
+        print("Button 5 is unused.")
+    else:
+        print("No controller detected: use WASD/arrows to move and SPACE to shoot.")
     state = "game"
     running = True
 
     while running:
         dt = min(clock.tick(FPS) / 1000.0, 0.05)
-        mouse_position = pygame.mouse.get_pos()
         keys = pygame.key.get_pressed()
 
         for event in pygame.event.get():
@@ -491,7 +514,7 @@ def main():
                     player, bullets, enemies, score, spawn_timer, spawn_interval, game_over = reset_game()
 
         if not game_over:
-            player.update(dt, keys, mouse_position, bullets)
+            player.update(dt, keys, bullets, controller)
 
             # Spawn enemies gradually. Wave 1 has 10 enemies;
             # every following wave contains 5 more than the previous one.
