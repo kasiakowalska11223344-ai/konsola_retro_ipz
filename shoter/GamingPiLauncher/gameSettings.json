@@ -18,7 +18,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "w"
+                        "trigger": "button_0"
                     }
                 ]
             },
@@ -27,7 +27,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "s"
+                        "trigger": "button_1"
                     }
                 ]
             },
@@ -36,7 +36,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "a"
+                        "trigger": "button_2"
                     }
                 ]
             },
@@ -45,7 +45,7 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "d"
+                        "trigger": "button_3"
                     }
                 ]
             },
@@ -54,10 +54,18 @@
                 "profiles": [
                     {
                         "name": "default",
-                        "trigger": "mouse1"
+                        "trigger": "space"
                     }
                 ]
             }
+        ],
+        "JoystickConfig": {
+            "aimX": "axis_0",
+            "aimY": "axis_1",
+            "deadzone": 0.22
+        },
+        "UnusedButtons": [
+            "button_5"
         ]
     }
 }
