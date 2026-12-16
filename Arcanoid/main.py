@@ -186,9 +186,12 @@ start_font = pygame.font.Font("PressStart2P-Regular.ttf", 20)
 
 dzwiek_odbicia = pygame.mixer.Sound("ball.wav")
 notofication = pygame.mixer.Sound("notification.wav")
+dzwiek_odbicia.set_volume(0.3)
+notofication.set_volume(0.3)
 
 def generate_bricks():
     iterator = 0
+    rest_counter = 0
     iterator_powerups = 0
     _bricks = []
     _bricks_lvl_matrix = []
@@ -223,7 +226,14 @@ def generate_bricks():
         k = random.randint(0, 6)
         l = random.randint(0, 9)
         if _bricks_with_powerup[k][l] == 0:
-            select_powerup = random.randint(1, 3)
+            if rest_counter < 2:
+                select_powerup = random.randint(1, 3)
+                rest_counter += 1
+            else:
+                select_powerup = random.randint(1, 3)
+                while select_powerup == 3:
+                    select_powerup = random.randint(1, 3)
+
             _bricks_with_powerup[k][l] = select_powerup
             iterator_powerups += 1
 
@@ -391,7 +401,7 @@ while running:
                                 bricks_with_powerup[i][j] += 1
                         elif (bricks_with_powerup[i][j] == 2 or random.randint(0, 100) == 50):
                             more_balls_powerup(ball)
-                        elif (bricks_with_powerup[i][j] == 3 or random.randint(0, 100) == 50):
+                        elif (bricks_with_powerup[i][j] == 3or random.randint(0, 1000) == 500):
                             wider_paddle_enabled = wider_paddle_stop()
                             rest_timer, get_some_rest_enabled = get_some_rest()
                         SCORE += 100 * bricks_lvl_matrix[i][j] + (COMBO * 50)
